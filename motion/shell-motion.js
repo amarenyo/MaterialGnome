@@ -1,20 +1,18 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
-import Meta from 'gi://Meta';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {stepSpring} from './spring.js';
 
-const properties = ['scale-x', 'scale-y', 'translation-x', 'translation-y', 'opacity', 'x', 'y'];
-
 function selected(actor) {
     const controls = Main.overview._overview?.controls;
-    return actor instanceof Meta.WindowActor ||
-        actor.constructor.name === 'MonitorGroup' ||
+    // Writing a WindowActor property in new-frame cancels implicit transitions.
+    // A late opacity write can undo Mutter's map completion and hide the window.
+    // Only opt in to explicit adjustments and workspace progress.
+    return actor.constructor.name === 'MonitorGroup' ||
         actor === controls?._stateAdjustment ||
-        actor === controls?.appDisplay?._adjustment ||
-        actor === controls?.appDisplay;
+        actor === controls?.appDisplay?._adjustment;
 }
 
 export class ShellMotion {
@@ -25,12 +23,12 @@ export class ShellMotion {
     constructor() {
         const motion = this;
         for (const [proto, methods] of [
-            [Clutter.Actor.prototype, ['ease', 'easeAsync', 'ease_property', 'ease_property_async']],
+            [Clutter.Actor.prototype, ['ease_property', 'ease_property_async']],
             [St.Adjustment.prototype, ['ease', 'easeAsync']],
         ]) {
             for (const method of methods) {
                 this.#injections.overrideMethod(proto, method, original => function (...args) {
-                    if (!selected(this))
+                    if (!selected(this) || (!(this instanceof St.Adjustment) && args[0] !== 'progress'))
                         return original.apply(this, args);
                     const params = args.at(-1);
                     if (!params || params.repeatCount || params.autoReverse)
@@ -41,11 +39,7 @@ export class ShellMotion {
                         return original.apply(this, args);
                     }
                     const result = original.apply(this, args);
-                    const names = this instanceof St.Adjustment ? ['value'] :
-                        method.includes('property') ? [args[0]] :
-                            properties.filter(p => p in params || p.replaceAll('-', '_') in params);
-                    for (const name of names)
-                        motion.#attach(this, name);
+                    motion.#attach(this, this instanceof St.Adjustment ? 'value' : args[0]);
                     return result;
                 });
             }
@@ -55,7 +49,7 @@ export class ShellMotion {
     // Keep Shell's native transition, timing, cancellation and completion handlers.
     #attach(actor, name) {
         const transition = actor.get_transition(name);
-        if (!transition || this.#active.has(transition) || name.startsWith('@'))
+        if (!transition || this.#active.has(transition))
             return;
         const interval = transition.get_interval();
         const from = interval.peek_initial_value();
@@ -80,10 +74,7 @@ export class ShellMotion {
                 time: GLib.get_monotonic_time(),
             });
             // Taper the residual to zero so the final frame lands exactly.
-            let value = to + state.offset * (1 - t ** 4);
-            if (name === 'opacity')
-                value = Math.round(Math.max(0, Math.min(255, value)));
-            actor[name.replaceAll('-', '_')] = value;
+            actor[name] = to + state.offset * (1 - t ** 4);
         });
         const stopped = transition.connect('stopped', (_, finished) => {
             if (finished)
