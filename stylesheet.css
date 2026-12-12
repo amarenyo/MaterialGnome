@@ -1,0 +1,53 @@
+.material-capsule-trigger {
+    -minimum-hpadding: 4px;
+    -natural-hpadding: 6px;
+    background-color: transparent;
+    box-shadow: none;
+}
+
+.material-capsule-trigger:hover,
+.material-capsule-trigger:active,
+.material-capsule-trigger:focus {
+    background-color: transparent;
+    box-shadow: none;
+}
+
+.material-capsule-slot {
+    width: 174px;
+}
+
+.material-capsule-surface {
+    padding: 0;
+    margin: 0;
+    border: none;
+    border-radius: 20px;
+    box-shadow: none;
+}
+
+.material-capsule-art {
+    border-radius: 10px;
+    background-color: rgba(128,128,128,0.16);
+}
+
+.material-capsule-provider {
+    font-size: 0.9em;
+    font-weight: bold;
+}
+
+.material-capsule-title {
+    font-size: 1.15em;
+    font-weight: bold;
+}
+
+.material-capsule-state,
+.material-capsule-times {
+    font-size: 0.85em;
+}
+
+.button.material-capsule-control {
+    border-radius: 99px;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+}

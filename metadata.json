@@ -1,0 +1,7 @@
+{
+  "uuid": "material-gnome@amarenyo",
+  "name": "Material GNOME",
+  "description": "Material GNOME motion, touchpad gestures, and media controls in the top bar.",
+  "shell-version": ["51"],
+  "version": 6
+}

@@ -1,0 +1,19 @@
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {MediaCapsule} from './capsule/media-capsule.js';
+import {ShellMotion} from './motion/shell-motion.js';
+import {TouchpadSwitch} from './touchpad-switch.js';
+
+export default class MaterialGnome extends Extension {
+    enable() {
+        this._capsule = new MediaCapsule();
+        this._gestures = new TouchpadSwitch();
+        this._motion = new ShellMotion();
+    }
+
+    disable() {
+        this._motion?.destroy();
+        this._gestures?.destroy();
+        this._capsule?.destroy();
+        this._motion = this._gestures = this._capsule = null;
+    }
+}

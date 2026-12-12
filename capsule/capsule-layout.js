@@ -1,0 +1,66 @@
+export const COMPACT_HEIGHT = 24;
+export const EXPANDED_WIDTH = 356;
+export const MEDIA_HEIGHT = 362;
+export const EMPTY_HEIGHT = 96;
+
+const compactArt = [4, 4, 16, 16];
+const expandedArt = [14, 43, 328, 166];
+
+function lerp(from, to, progress) {
+    return from + (to - from) * progress;
+}
+
+function lerpBox(from, to, progress, scale) {
+    return from.map((value, index) => lerp(value, to[index] * scale, progress));
+}
+
+export function capsuleLayout(progress, compactWidth, expandedScale, hasMedia) {
+    const p = Math.max(0, Math.min(1, progress));
+    const width = lerp(compactWidth, EXPANDED_WIDTH * expandedScale, p);
+    const box = (from, to) => lerpBox(from, to, p, expandedScale);
+    const compactPlay = [compactWidth - 25, 1, 22, 22];
+    const compactTitle = [27, 3, Math.max(1, compactWidth - (hasMedia ? 57 : 34)), 18];
+    const titleTarget = hasMedia ? [14, 220, 328, 24] : [68, 28, 274, 25];
+    const artTarget = hasMedia ? expandedArt : [14, 27, 42, 42];
+    const title = box(compactTitle, titleTarget);
+    const art = box(compactArt, artTarget);
+    const expandedPlay = [156, 306, 44, 44];
+    const toggle = box(compactPlay, expandedPlay);
+    const reveal = Math.max(0, Math.min(1, (p - 0.72) / 0.28));
+
+    // Give the shared elements room to move apart before the image and title
+    // widen into the space that the other controls have just vacated.
+    title[2] = lerp(compactTitle[2], titleTarget[2] * expandedScale, p * p);
+    art[2] = lerp(compactArt[2], artTarget[2] * expandedScale, p ** 3);
+    art[3] = lerp(compactArt[3], artTarget[3] * expandedScale, p * p);
+    const center = Math.min(1, Math.max(0, (p - 0.32) / 0.42));
+    const edge = width - toggle[2] - lerp(3, 14 * expandedScale, p);
+    toggle[0] = lerp(edge, expandedPlay[0] * expandedScale, center * center * (3 - 2 * center));
+
+    const side = direction => {
+        const size = toggle[2] * 36 / 44;
+        const inset = (toggle[2] - size) / 2;
+        return [toggle[0] + inset + direction * 60 * expandedScale * center,
+            toggle[1] + inset, size, size];
+    };
+
+    return {
+        width,
+        height: lerp(COMPACT_HEIGHT, (hasMedia ? MEDIA_HEIGHT : EMPTY_HEIGHT) * expandedScale, p),
+        titleScale: lerp(0.78, expandedScale, p),
+        iconScale: lerp(0.57, expandedScale, p),
+        detailOpacity: Math.round(255 * reveal * reveal * (3 - 2 * reveal)),
+        art,
+        title,
+        toggle,
+        previous: side(-1),
+        next: side(1),
+        provider: box(compactTitle, [14, 13, 280, 20]),
+        raise: box(compactPlay, [313, 8, 29, 29]),
+        state: box(compactTitle, [14, 246, 328, 17]),
+        seek: box(compactTitle, [14, 267, 328, 19]),
+        elapsed: box(compactTitle, [14, 284, 54, 16]),
+        duration: box(compactTitle, [298, 284, 44, 16]),
+        empty: box(compactTitle, [68, 56, 274, 20]),
+    };
+}
