@@ -29,18 +29,21 @@ class Player(dbus.service.Object):
     @dbus.service.method(player, in_signature='', out_signature='')
     def Next(self):
         os.environ['TEST_ART_URL'] = 'file:///usr/share/backgrounds/gnome/blobs-l.svg'
+        os.environ['TEST_TITLE'] = 'Second Light'
+        os.environ['TEST_ALBUM'] = 'Daybreak'
         self.PropertiesChanged(player, dict(Metadata=self.GetAll(player)['Metadata']), [])
 
     @dbus.service.method(dbus.PROPERTIES_IFACE, in_signature='s', out_signature='a{sv}')
     def GetAll(self, interface):
         if interface == root:
-            return dict(Identity='Musik', CanRaise=True)
+            return dict(Identity='org.example.TestPlayer', CanRaise=True)
         return dict(PlaybackStatus=self.status, CanControl=True, CanPause=True, CanPlay=True,
                     CanGoPrevious=True, CanGoNext=True, CanSeek=True,
                     Position=dbus.Int64(73000000),
                     Metadata=dbus.Dictionary({
+                        'xesam:artist': dbus.Array([os.getenv('TEST_ARTIST', '')], signature='s'),
                         'xesam:album': os.getenv('TEST_ALBUM', ''),
-                        'xesam:title': 'Midnight Drive',
+                        'xesam:title': os.getenv('TEST_TITLE', 'Midnight Drive'),
                         'mpris:trackid': dbus.ObjectPath('/track/1'),
                         'mpris:length': dbus.Int64(218000000),
                         'mpris:artUrl': os.getenv('TEST_ART_URL', 'file:///usr/share/backgrounds/gnome/blobs-d.svg')

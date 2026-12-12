@@ -8,7 +8,9 @@ Modulare Erweiterung für Fedora 45 und GNOME Shell 51. Die Capsule übernimmt d
 
 - Bei laufender oder pausierter Wiedergabe öffnet ein Klick den Player mit Titel und Steuerung.
 - Ohne aktive Medien öffnet der Klick den Kalender. Ein Rechtsklick öffnet ihn auch während der Wiedergabe.
-- Wenn der Player über MPRIS den Status „Stopped“ meldet oder beendet wird, zieht sich die Capsule zusammen. Bei „Paused“ bleiben Cover und Balken sichtbar, die Bewegung ruht.
+- Wenn der Player über MPRIS den Status „Stopped“ meldet oder beendet wird, zieht sich die Capsule zusammen. Bei „Paused“ bleibt das Cover sichtbar. Die Balken laufen weich bis auf null aus und steigen beim Fortsetzen wieder an.
+
+Unter dem Titel stehen Interpret und Album, sofern der Player sie liefert. Fehlen beide, bleibt nur der Titel. Das Fenstersymbol oben rechts bringt den Player in den Vordergrund.
 
 ## Visualizer
 
@@ -20,7 +22,7 @@ Während einer Pause, bei geöffnetem Player, bei deaktivierten Animationen oder
 
 Die kompakte Capsule füllt den Kreis mit einem zentrierten Ausschnitt. Beim Öffnen bleiben Bilder mit Albumangabe (`xesam:album`) quadratisch zugeschnitten. Andere Thumbnails behalten ihr Seitenverhältnis. Die Capsule verwendet die tatsächlichen Abmessungen der geladenen Textur.
 
-Das weichgezeichnete Motiv erscheint in beiden Grössen und bewegt sich während der Wiedergabe. Bei einem Titelwechsel gehen Bild und Hintergrund fliessend ineinander über. Die Erweiterung lädt nur lokale Datei-URLs. Mit Blur my Shell bleibt dessen Desktop-Weichzeichnung darunter sichtbar. Ohne lokales Bild erscheint nur das Musiksymbol.
+Das weichgezeichnete Motiv erscheint in beiden Grössen und bewegt sich während der Wiedergabe. Beim Titelwechsel wechselt das Cover in rund einer Viertelsekunde, während der Farbverlauf etwa anderthalb Sekunden nachzieht. Die kompakte Capsule nutzt die Unschärfe des Panels und eine gemeinsame Maske für die gesamte Kontur. Der zusätzliche Popup-Blur wird erst beim Öffnen eingeblendet. Die Erweiterung lädt nur lokale Datei-URLs. Mit Blur my Shell bleibt dessen Desktop-Weichzeichnung darunter sichtbar. Ohne lokales Bild erscheint nur das Musiksymbol.
 
 ![Geöffnete Capsule mit Albumhintergrund](dist/album-1080p.png)
 
@@ -63,7 +65,7 @@ Strg+W kann je nach App auch das ganze Fenster schliessen. Neue Fenster setzen U
 
 `./build.sh` führt die GJS-Tests aus und baut das ZIP. `gjs -m tests/check.js` prüft Layout und Symmetrie über 101 Zwischenstände, Richtungswechsel, reduzierte Bewegung, Gestenschwellen und Abbruch. `tests/player.py` stellt einen MPRIS-Testdienst für einen separaten D-Bus bereit.
 
-Version 10 wurde in isolierten Wayland-Sitzungen unter Fedora 45 mit GNOME Shell 51.1 bei 1920×1080 geprüft. Der Test nutzte einen virtuellen PipeWire-Ausgang mit Testtönen, einen MPRIS-Testdienst und simulierte Mausklicks. Bei gleicher Uhrzeit mass die Capsule im Test 138 Pixel im Ruhezustand und 196 Pixel mit Medien. Die Breite passt sich der Länge der Uhranzeige an. Physische HiDPI-Monitore und fraktionale Skalierung bleiben offen.
+Version 11 wurde in isolierten Wayland-Sitzungen unter Fedora 45 mit GNOME Shell 51.1 bei 1920×1080 geprüft. Der Test nutzte einen virtuellen PipeWire-Ausgang mit Testtönen, einen MPRIS-Testdienst und simulierte Mausklicks. Die Breite passt sich der Länge der Uhranzeige an. Physische HiDPI-Monitore und fraktionale Skalierung bleiben offen.
 
 Ab Version 7 verwaltet GNOME Fensteranimationen wieder vollständig selbst. Version 6 konnte beim Öffnen die Deckkraft auf 0 zurücksetzen. `./tests/window-visibility.sh` prüft in einer separaten GNOME-Sitzung mit GNOME Text Editor die Sichtbarkeit nach Öffnen, Übersicht und Wiederherstellen.
 

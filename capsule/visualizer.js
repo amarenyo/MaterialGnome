@@ -1,51 +1,80 @@
+import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
-import {Levels} from './levels.js';
+import {Levels, MeterMotion} from './levels.js';
 
 export class Visualizer {
     #process;
     #cancel;
-    #bars = [];
-    #size = 0;
+    #canvas = new St.DrawingArea();
+    #timeline;
+    #motion = new MeterMotion();
+    #time = 0;
     #scale = 1;
     #levels = [0, 0, 0];
 
     constructor(parent) {
-        for (let i = 0; i < 3; i++) {
-            const bar = new St.Widget({style_class: 'material-level'});
-            parent.add_child(bar);
-            this.#bars.push(bar);
-        }
+        parent.add_child(this.#canvas);
+        this.#canvas.connect('repaint', () => this.#paint());
+        this.#timeline = Clutter.Timeline.new_for_actor(parent, 1000);
+        this.#timeline.set_repeat_count(-1);
+        this.#timeline.connect('new-frame', () => {
+            const now = GLib.get_monotonic_time();
+            this.#levels = this.#motion.advance((now - this.#time) / 1000);
+            this.#time = now;
+            this.#canvas.queue_repaint();
+            if (this.#motion.idle)
+                this.#timeline.stop();
+        });
     }
 
     place(center, height, scale, opacity) {
-        this.#size = height;
         this.#scale = scale;
-        this.#bars.forEach((bar, i) => {
-            bar.visible = opacity > 0;
-            bar.opacity = opacity;
-            bar.x = Math.round(center + (i - 1) * 6 * scale - 1.5 * scale);
-        });
-        this.#draw();
+        this.#canvas.visible = opacity > 0;
+        this.#canvas.opacity = opacity;
+        this.#canvas.set_position(Math.round(center - 10 * scale), 0);
+        this.#canvas.set_size(20 * scale, height);
     }
 
-    #draw() {
-        this.#bars.forEach((bar, i) => {
-            const h = Math.round((4 + 14 * this.#levels[i]) * this.#scale);
-            bar.set_size(3 * this.#scale, h);
-            bar.y = Math.round((this.#size - h) / 2);
+    #paint() {
+        const cr = this.#canvas.get_context();
+        const [width, height] = this.#canvas.get_surface_size();
+        const color = this.#canvas.get_theme_node().get_foreground_color();
+        cr.setSourceRGBA(color.red / 255, color.green / 255, color.blue / 255, color.alpha / 255);
+        this.#levels.forEach((value, i) => {
+            const half = Math.min(10 * this.#scale, height / 2 - 2) * value;
+            if (half <= 0)
+                return;
+            const radius = Math.min(2 * this.#scale, half);
+            const x = width / 2 + (i - 1) * 6.5 * this.#scale;
+            cr.arc(x, height / 2 - half + radius, radius, Math.PI, Math.PI * 2);
+            cr.arc(x, height / 2 + half - radius, radius, 0, Math.PI);
+            cr.closePath();
+            cr.fill();
         });
+        cr.$dispose();
     }
 
-    setActive(active) {
+    #move(values, immediate = false) {
+        this.#motion.target(values, immediate);
+        if (immediate) {
+            this.#timeline.stop();
+            this.#levels = values;
+            this.#canvas.queue_repaint();
+        } else if (!this.#timeline.is_playing() && !this.#motion.idle) {
+            this.#time = GLib.get_monotonic_time();
+            this.#timeline.start();
+        }
+    }
+
+    setActive(active, immediate = false) {
         if (!active) {
             this.#cancel?.cancel();
             this.#process?.force_exit();
             this.#process = this.#cancel = null;
-            this.#levels = [0, 0, 0];
-            this.#draw();
+            this.#move([0, 0, 0], immediate);
         } else if (!this.#process && GLib.find_program_in_path('parec')) {
             void this.#listen();
         }
@@ -75,9 +104,8 @@ export class Visualizer {
                 if (cancel.is_cancelled() || !block.get_size())
                     break;
                 const bytes = block.get_data();
-                this.#levels = levels.sample(new Int16Array(bytes.buffer, bytes.byteOffset,
-                    Math.floor(bytes.length / 2)));
-                this.#draw();
+                this.#move(levels.sample(new Int16Array(bytes.buffer, bytes.byteOffset,
+                    Math.floor(bytes.length / 2))));
             }
         } catch (error) {
             if (!cancel.is_cancelled())

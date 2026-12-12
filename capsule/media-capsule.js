@@ -58,8 +58,7 @@ export class MediaCapsule {
     #artUrl = '';
     #loader;
     #artTimeout = 0;
-    #provider;
-    #stateLabel;
+    #subtitle;
     #title;
     #previous;
     #toggle;
@@ -114,9 +113,8 @@ export class MediaCapsule {
     #buildParts() {
         const empty = singleLineLabel('material-capsule-state', 'material-capsule-empty');
         empty.text = 'Starte Musik oder ein Video.';
-        this.#provider = singleLineLabel('material-capsule-provider', 'material-capsule-provider');
-        this.#raise = playerButton('material-capsule-raise', 'Player öffnen',
-            'window-new-symbolic', () => this.#sessions.raise(this.#session));
+        this.#raise = playerButton('material-capsule-raise', 'Player in den Vordergrund holen',
+            'focus-windows-symbolic', () => this.#sessions.raise(this.#session));
 
         this.#art = new St.Widget({
             name: 'material-capsule-art',
@@ -136,7 +134,7 @@ export class MediaCapsule {
 
         this.#title = singleLineLabel('material-capsule-title', 'material-capsule-title');
         this.#title.text = 'Medien';
-        this.#stateLabel = singleLineLabel('material-capsule-state', 'material-capsule-state');
+        this.#subtitle = singleLineLabel('material-capsule-state', 'material-capsule-state');
 
         this.#seek = new Slider(0);
         this.#seek.name = 'material-capsule-seek';
@@ -173,11 +171,10 @@ export class MediaCapsule {
         this.#toggle.child.set_pivot_point(0.5, 0.5);
         return {
             empty,
-            provider: this.#provider,
             raise: this.#raise,
             art: this.#art,
             title: this.#title,
-            state: this.#stateLabel,
+            state: this.#subtitle,
             seek: this.#seek,
             elapsed: this.#elapsed,
             duration: this.#duration,
@@ -197,7 +194,8 @@ export class MediaCapsule {
         this.#session = session;
         this.#state = state;
         const playing = state?.status === 'Playing';
-        const name = state?.title || state?.identity || 'Medien';
+        this.#subtitle.text = state?.subtitle ?? '';
+        const name = state?.title || 'Medien';
         this.#title.text = name;
         this.#indicator.accessible_name = `Material Capsule, ${name}`;
         this.#menu.setMediaState(Boolean(state), playing);
@@ -207,8 +205,6 @@ export class MediaCapsule {
             return;
         }
 
-        this.#provider.text = state.identity;
-        this.#stateLabel.text = playing ? 'Wird abgespielt' : state.status === 'Paused' ? 'Pausiert' : 'Bereit';
         this.#toggle.child.icon_name = playing ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
         this.#toggle.accessible_name = playing ? 'Pause' : 'Wiedergabe';
         setAvailable(this.#toggle, state.canToggle);

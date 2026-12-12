@@ -2,6 +2,8 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 
+import {mediaLabels} from './metadata.js';
+
 const BUS = 'org.freedesktop.DBus';
 const BUS_PATH = '/org/freedesktop/DBus';
 const PREFIX = 'org.mpris.MediaPlayer2';
@@ -38,14 +40,12 @@ export function readPlayer(session) {
     const artwork = metadataValue(metadata, 'mpris:artUrl');
     const duration = metadataValue(metadata, 'mpris:length');
     const trackId = metadataValue(metadata, 'mpris:trackid');
-    const identity = property(root, 'Identity');
     const status = property(player, 'PlaybackStatus');
     const canControl = property(player, 'CanControl') === true;
     return {
-        title: typeof title === 'string' ? title : '',
-        identity: typeof identity === 'string' && identity ? identity : 'Medienplayer',
+        ...mediaLabels(title, metadataValue(metadata, 'xesam:artist'),
+            metadataValue(metadata, 'xesam:albumArtist'), metadataValue(metadata, 'xesam:album')),
         status,
-        hasAlbum: Boolean(metadataValue(metadata, 'xesam:album')),
         artwork: typeof artwork === 'string' ? artwork : '',
         duration: Number.isFinite(duration) && duration > 0 ? duration : 0,
         trackId: isTrackId(trackId) ? trackId : null,

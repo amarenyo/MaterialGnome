@@ -77,12 +77,31 @@ export function capsuleLayout(progress, compactWidth, expandedScale, hasMedia, a
         toggle,
         previous: side(-1),
         next: side(1),
-        provider: box(compactTitle, [14, 13, 280, 20]),
         raise: box(compactPlay, [313, 8, 29, 29]),
         state: box(compactTitle, [14, 246, 328, 17]),
         seek: box(compactTitle, [14, 267, 328, 19]),
         elapsed: box(compactTitle, [14, 284, 54, 16]),
         duration: box(compactTitle, [298, 284, 44, 16]),
         empty: box(compactTitle, [68, 56, 274, 20]),
+    };
+}
+
+// Both layers share a clock. The cover settles early, the tint follows slowly.
+// Compensate for source-over so the combined opacity stays constant mid-fade.
+export function coverFraction(progress) {
+    return 1 - (1 - Math.max(0, Math.min(1, progress))) ** 16;
+}
+
+export function artworkFade(progress, opacity, replacing) {
+    const color = Math.max(0, Math.min(1, progress));
+    const cover = coverFraction(color);
+    const alpha = opacity / 255;
+    const next = alpha * color;
+    const previous = replacing && next < 1 ? alpha * (1 - color) / (1 - next) : alpha * (1 - color);
+    return {
+        cover,
+        oldCover: replacing && cover < 1 ? 1 : 1 - cover,
+        next: Math.round(255 * next),
+        previous: Math.round(255 * previous),
     };
 }

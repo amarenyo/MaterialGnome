@@ -1,5 +1,6 @@
-import {Levels} from '../capsule/levels.js';
-import {capsuleLayout, coverBox, panelLayout} from '../capsule/capsule-layout.js';
+import {mediaLabels} from '../capsule/metadata.js';
+import {Levels, MeterMotion} from '../capsule/levels.js';
+import {artworkFade, capsuleLayout, coverBox, panelLayout} from '../capsule/capsule-layout.js';
 import {MotionValue} from '../motion/motion-value.js';
 import {AppSwipe} from '../motion/app-swipe.js';
 import {pinchAction} from '../motion/pinch.js';
@@ -101,4 +102,33 @@ for (const direction of [-1, 1]) {
     swipe.update(100, 0, 450);
     check(swipe.end(460, true) === 0, 'cancel');
 }
-print('Layout, motion and gesture checks passed');
+
+const meter = new MeterMotion();
+meter.target([1, 0.5, 0.2]);
+const rise = meter.advance(60)[0];
+check(rise > 0 && rise < 1, 'play ramps up');
+meter.advance(500);
+meter.target([0, 0, 0]);
+const falling = meter.advance(70)[0];
+check(falling > 0 && falling < 1, 'pause settles gradually');
+meter.target([1, 0.5, 0.2]);
+check(meter.advance(0)[0] === falling, 'resume preserves current height');
+meter.advance(500);
+meter.target([0, 0, 0]);
+check(meter.advance(600).every(v => v === 0) && meter.idle, 'stops repainting at zero');
+meter.target([1, 1, 1], true);
+meter.target([0, 0, 0], true);
+check(meter.idle && meter.advance(0)[0] === 0, 'immediate reduced motion');
+
+for (let i = 0; i <= 100; i++) {
+    const fade = artworkFade(i / 100, 130, true);
+    const combined = fade.next + fade.previous * (1 - fade.next / 255);
+    check(Math.abs(combined - 130) < 1, 'constant blur strength');
+}
+check(artworkFade(0.25, 130, true).cover > 0.98, 'cover leads tint');
+check(mediaLabels('Track', ['A', 'B'], [], 'Album').subtitle === 'A, B · Album', 'artist and album');
+check(mediaLabels('Track', [], ['A'], '').subtitle === 'A', 'album artist fallback');
+check(mediaLabels('Track', null, null, 'Album').subtitle === 'Album', 'album only');
+check(mediaLabels('Track', [], [], '').subtitle === '', 'no fake status');
+check(mediaLabels().title === 'Medien', 'generic fallback');
+print('Layout, motion, gestures, audio and metadata checks passed');

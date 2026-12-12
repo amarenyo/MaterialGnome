@@ -1,3 +1,5 @@
+import {MotionValue} from '../motion/motion-value.js';
+
 // Two low-pass filters split mono 16 kHz audio into three broad bands.
 export class Levels {
     #bass = 0;
@@ -21,5 +23,32 @@ export class Levels {
             return Math.max(level, this.#values[i] * decay);
         });
         return this.#values;
+    }
+}
+
+// Keep velocity when a new sample or a play/pause event interrupts the glide.
+export class MeterMotion {
+    #bars = Array.from({length: 3}, () => new MotionValue(0, {
+        angularFrequency: 25,
+        dampingRatio: 1,
+        positionTolerance: 0.002,
+        velocityTolerance: 0.05,
+    }));
+
+    target(values, immediate = false) {
+        this.#bars.forEach((bar, i) => {
+            if (immediate)
+                bar.jumpTo(values[i]);
+            else
+                bar.animateTo(values[i]);
+        });
+    }
+
+    advance(ms) {
+        return this.#bars.map(bar => bar.advance(ms));
+    }
+
+    get idle() {
+        return this.#bars.every(bar => bar.state === 'idle');
     }
 }

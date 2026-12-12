@@ -13,7 +13,8 @@ function roundedMask() {
         vec2 uv = cogl_tex_coord_in[0].xy;
         vec2 pixels = vec2(1.0 / length(dFdx(uv)), 1.0 / length(dFdy(uv)));
         vec2 delta = abs(uv - 0.5) * pixels - halfSize + frame.z;
-        float distanceToEdge = length(max(delta, 0.0)) + min(max(delta.x, delta.y), 0.0) - frame.z;
+        // The allocation already clips straight edges. Only mask the corners.
+        float distanceToEdge = length(max(delta, 0.0)) - frame.z;
         cogl_color_out *= 1.0 - smoothstep(-0.5, 0.5, distanceToEdge);
     `);
     return Clutter.ShaderEffect.new_with_snippet(snippet);
@@ -79,12 +80,13 @@ export function notchMask() {
         float y = pixel.y + shape.y * 0.5;
         float shoulder = shape.z;
         float r = shape.w;
-        float inset = shoulder;
+        // Measure perpendicular to the curve, including where it is horizontal.
+        float inside = edge - shoulder;
         if (y < shoulder)
-            inset = sqrt(max(0.0, shoulder * shoulder - (y - shoulder) * (y - shoulder)));
-        float bottom = max(0.0, y - shape.y + r);
-        inset += r - sqrt(max(0.0, r * r - bottom * bottom));
-        cogl_color_out *= smoothstep(-0.5, 0.5, edge - inset);
+            inside = length(vec2(edge, y - shoulder)) - shoulder;
+        else if (y > shape.y - r && inside < r)
+            inside = r - length(vec2(inside - r, y - shape.y + r));
+        cogl_color_out *= smoothstep(-0.5, 0.5, inside);
     `);
     return Clutter.ShaderEffect.new_with_snippet(snippet);
 }

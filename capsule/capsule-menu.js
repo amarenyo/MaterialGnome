@@ -9,7 +9,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Visualizer} from './visualizer.js';
 import {ArtworkLayer, notchMask} from './artwork.js';
 import {ActorSpring} from '../motion/actor-spring.js';
-import {capsuleLayout, panelLayout, EMPTY_HEIGHT, EXPANDED_WIDTH, MEDIA_HEIGHT} from './capsule-layout.js';
+import {artworkFade, coverFraction, capsuleLayout, panelLayout, EMPTY_HEIGHT, EXPANDED_WIDTH, MEDIA_HEIGHT} from './capsule-layout.js';
 
 const MORPH_SPRING = {
     angularFrequency: 19,
@@ -60,6 +60,7 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
     #levels;
     #presence;
     #blend;
+    #replacing = false;
     #previousCover = new ArtworkLayer();
     #previousBackdrop = new ArtworkLayer(true);
     #current;
@@ -113,7 +114,7 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
             this.actor.add_child(actor);
 
         this.#presence = new ActorSpring(this.actor, 'presence', MORPH_SPRING);
-        this.#blend = new ActorSpring(this.actor, 'blend', {...MORPH_SPRING, angularFrequency: 10});
+        this.#blend = new ActorSpring(this.actor, 'blend', {...MORPH_SPRING, angularFrequency: 4.5, dampingRatio: 1});
         this.actor.connect('notify::presence', () => this.#layout());
         this.actor.connect('notify::blend', () => this.#layout());
         this.#drift = Clutter.Timeline.new_for_actor(this.actor, 12000);
@@ -208,6 +209,8 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
 
     setArtwork(content, aspect = 1, album = false) {
         const last = this.#current;
+        this.#replacing = Boolean(last && content);
+        this.#parts.art.set_style_class_name(content ? 'material-capsule-art' : 'material-capsule-art fallback');
         this.#current = content ? {content, aspect, ratio: album ? 1 : aspect} : null;
         this.#previousCover.setImage(last?.content ?? null, last?.aspect ?? 1);
         this.#previousBackdrop.setImage(last?.content ?? null, last?.aspect ?? 1);
@@ -227,13 +230,14 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
 
     #stopPlayback() {
         this.#drift.stop();
-        this.#levels.setActive(false);
+        this.#levels.setActive(false, true);
     }
 
     #syncPlayback() {
-        const active = this.#playing && this.actor.mapped && this.#settings.enable_animations &&
+        const animate = this.actor.mapped && this.#settings.enable_animations &&
             this.#settings.reduced_motion !== St.ReducedMotion.REDUCE;
-        this.#levels.setActive(active && !this.isOpen);
+        const active = this.#playing && animate;
+        this.#levels.setActive(active && !this.isOpen, !animate);
         if (active && this.#current) {
             if (!this.#drift.is_playing())
                 this.#drift.start();
@@ -303,24 +307,30 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
         const presence = Math.max(0, Math.min(1, this.actor.presence));
         const panel = panelLayout(clockWidth, panelHeight, presence);
         const blend = Math.max(0, Math.min(1, this.actor.blend));
-        const aspect = this.#aspect + ((this.#current?.ratio ?? 1) - this.#aspect) * blend;
+        const coverProgress = coverFraction(blend);
+        const aspect = this.#aspect + ((this.#current?.ratio ?? 1) - this.#aspect) * coverProgress;
         const expandedHeight = this.#hasMedia ? MEDIA_HEIGHT : EMPTY_HEIGHT;
         const expandedScale = Math.max(0.1, Math.min(1,
             (monitor.width / scale - 16) / EXPANDED_WIDTH,
             ((monitor.y + monitor.height - top) / scale - 8) / expandedHeight));
         const layout = capsuleLayout(this.actor.morph_progress, panel.width,
             expandedScale, this.#hasMedia || presence > 0, aspect, panelHeight, presence);
-        const width = layout.width * scale;
+        const width = Math.round(layout.width * scale);
+        const height = Math.round(layout.height * scale);
         const x = Math.max(monitor.x, Math.min(
             slotX + (slotWidth - width) / 2, monitor.x + monitor.width - width));
         this.actor.set_position(Math.round(x), Math.round(top));
-        this.actor.set_size(width, layout.height * scale);
-        // Blur my Shell creates a separate sibling, outside the notch mask.
-        this.#surface.set_position(8 * scale, 0);
-        this.#surface.set_size(width - 16 * scale, layout.height * scale);
+        this.actor.set_size(width, height);
+        // The panel already has desktop blur. Avoid a second rounded BMS layer
+        // inside the shoulders. Only fade it in as the player expands.
+        this.#surface.opacity = layout.detailOpacity;
+        // Keep the external blur inside the antialiased boundary of the mask.
+        const inset = 8 * scale + 2;
+        this.#surface.set_position(inset, 0);
+        this.#surface.set_size(width - 2 * inset, layout.detailOpacity ? height - 2 : 0);
         this.actor.show();
         const density = this.actor.get_resource_scale();
-        this.#notch.set_uniform_float('shape', 4, [width * density, layout.height * scale * density,
+        this.#notch.set_uniform_float('shape', 4, [width * density, height * density,
             8 * scale * density, Math.min(18, layout.height / 2) * scale * density]);
         this.#clock.opacity = layout.clockOpacity;
         this.#clock.set_position(Math.round((width - clockWidth * scale) / 2), 0);
@@ -331,15 +341,18 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
         const {art, title, toggle} = this.#parts;
         place(art, layout.art, scale);
         art.opacity = panel.opacity;
-        const draw = (cover, background, amount) => {
-            cover.place(layout.art[2] * scale, layout.art[3] * scale, scale, Math.round(255 * amount));
-            background.place(width, layout.height * scale, scale, Math.round(layout.backdropOpacity * amount));
-        };
-        draw(this.#previousCover, this.#previousBackdrop, 1 - blend);
-        draw(this.#cover, this.#backdrop, blend);
+        const fade = artworkFade(blend, layout.backdropOpacity, this.#replacing);
+        const [,, w, h] = layout.art;
+        this.#previousCover.place(w * scale, h * scale, scale, Math.round(255 * fade.oldCover));
+        this.#cover.place(w * scale, h * scale, scale, Math.round(255 * fade.cover));
+        this.#previousBackdrop.place(width, height, scale, fade.previous);
+        this.#backdrop.place(width, height, scale, fade.next);
         title.visible = toggle.visible = this.#hasMedia && layout.detailOpacity > 0;
         title.opacity = toggle.opacity = layout.detailOpacity;
-        place(title, layout.title, scale, layout.titleScale);
+        const titleBox = layout.title;
+        if (!this.#parts.state.text)
+            titleBox[1] += 9 * expandedScale;
+        place(title, titleBox, scale, layout.titleScale);
         place(toggle, layout.toggle, scale);
         if (toggle.child.icon_size !== layout.playIconSize)
             toggle.child.icon_size = layout.playIconSize;
