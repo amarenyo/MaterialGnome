@@ -57,6 +57,7 @@ export class MediaCapsule {
     #fallbackArt;
     #artUrl = '';
     #loader;
+    #artTimeout = 0;
     #provider;
     #stateLabel;
     #title;
@@ -80,8 +81,7 @@ export class MediaCapsule {
     constructor() {
         this.#indicator = new PanelMenu.Button(0.5, 'Material Capsule', true);
         this.#indicator.add_style_class_name('material-capsule-trigger');
-        const slot = new St.Widget({style_class: 'material-capsule-slot'});
-        this.#indicator.add_child(slot);
+        const slot = Main.panel.statusArea.dateMenu;
 
         const parts = this.#buildParts();
         this.#menu = new CapsuleMenu(this.#indicator, slot, parts);
@@ -99,6 +99,8 @@ export class MediaCapsule {
         });
 
         Main.panel.addToStatusArea(CAPSULE_ROLE, this.#indicator, 1, 'center');
+        // The native date menu reserves the central slot and anchors the calendar.
+        this.#indicator.container.hide();
         this.#menu.attach();
         this.#sessions = new MediaSessions(session => this.#update(session));
         // During logout the shell can dispose chrome before disabling extensions.
@@ -224,14 +226,14 @@ export class MediaCapsule {
     #showArtwork(url, reload = false) {
         if (!reload && this.#artUrl === url)
             return;
-        this.#loader?.destroy();
-        this.#loader = null;
-        this.#menu.setArtwork(null);
+        this.#clearLoader();
         this.#artUrl = url;
-        this.#fallbackArt.show();
-
-        if (!url.startsWith('file://'))
+        if (!url.startsWith('file://')) {
+            this.#menu.setArtwork(null);
+            this.#fallbackArt.show();
             return;
+        }
+
         const file = Gio.File.new_for_uri(url);
         if (!file.is_native())
             return;
@@ -239,8 +241,17 @@ export class MediaCapsule {
         const artwork = St.TextureCache.get_default().load_file_async(file,
             512 * scale, 512 * scale, scale, this.#art.get_resource_scale());
         this.#loader = artwork;
+        // Keep the old cover until the replacement is ready, but not indefinitely
+        // when a player publishes an unreadable or expired cache file.
+        this.#artTimeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1800, () => {
+            this.#artTimeout = 0;
+            this.#menu.setArtwork(null);
+            this.#fallbackArt.show();
+            return GLib.SOURCE_REMOVE;
+        });
+        let loaded = false;
         const sync = () => {
-            if (this.#loader !== artwork || !artwork.content || artwork.opacity === 0)
+            if (loaded || this.#loader !== artwork || !artwork.content || artwork.opacity === 0)
                 return;
             const texture = artwork.content.get_texture();
             // St.ImageContent may report the requested square instead of the decoded size.
@@ -250,6 +261,10 @@ export class MediaCapsule {
             const height = texture.get_height();
             if (width <= 0 || height <= 0)
                 return;
+            loaded = true;
+            if (this.#artTimeout)
+                GLib.source_remove(this.#artTimeout);
+            this.#artTimeout = 0;
             this.#fallbackArt.hide();
             this.#menu.setArtwork(artwork.content, width / height, this.#state?.hasAlbum);
         };
@@ -308,9 +323,16 @@ export class MediaCapsule {
         this.#drag = null;
     }
 
-    #disconnectPlayer() {
+    #clearLoader() {
+        if (this.#artTimeout)
+            GLib.source_remove(this.#artTimeout);
+        this.#artTimeout = 0;
         this.#loader?.destroy();
         this.#loader = null;
+    }
+
+    #disconnectPlayer() {
+        this.#clearLoader();
         this.#stopPolling();
         this.#sessions?.destroy();
         this.#sessions = null;

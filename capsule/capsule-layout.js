@@ -1,9 +1,14 @@
-export const COMPACT_HEIGHT = 24;
+export const COMPACT_HEIGHT = 32;
 export const EXPANDED_WIDTH = 356;
 export const MEDIA_HEIGHT = 362;
 export const EMPTY_HEIGHT = 96;
 
-const compactArt = [2, 2, 20, 20];
+export function panelLayout(clockWidth, height, presence) {
+    const amount = Math.max(0, Math.min(1, presence));
+    const size = Math.max(12, height - 8);
+    const width = clockWidth + 40 + 2 * (size + 5) * amount;
+    return {width, size, inset: 12, opacity: Math.round(255 * Math.max(0, 2 * amount - 1))};
+}
 
 export function coverBox(width, height, aspect) {
     const w = Math.max(width, height * aspect);
@@ -19,12 +24,15 @@ function lerpBox(from, to, progress, scale) {
     return from.map((value, index) => lerp(value, to[index] * scale, progress));
 }
 
-export function capsuleLayout(progress, compactWidth, expandedScale, hasMedia, aspect = 1) {
+export function capsuleLayout(progress, compactWidth, expandedScale, hasMedia, aspect = 1,
+    panelHeight = COMPACT_HEIGHT, presence = 1) {
+    const panel = panelLayout(0, panelHeight, presence);
+    const compactArt = [panel.inset, 4, panel.size, panel.size];
     const p = Math.max(0, Math.min(1, progress));
     const width = lerp(compactWidth, EXPANDED_WIDTH * expandedScale, p);
     const box = (from, to) => lerpBox(from, to, p, expandedScale);
-    const compactPlay = [compactWidth - 22, 2, 20, 20];
-    const compactTitle = [29, 1, Math.max(1, compactWidth - (hasMedia ? 58 : 34)), 22];
+    const compactPlay = [compactWidth - panel.inset - panel.size, 4, panel.size, panel.size];
+    const compactTitle = [0, 0, compactWidth, panelHeight];
     const titleTarget = hasMedia ? [14, 220, 328, 24] : [68, 28, 274, 25];
     const artWidth = Math.min(328, 166 * aspect);
     const artHeight = artWidth / aspect;
@@ -44,7 +52,7 @@ export function capsuleLayout(progress, compactWidth, expandedScale, hasMedia, a
     art[2] = lerp(compactArt[2], artTarget[2] * expandedScale, p * p);
     art[3] = lerp(compactArt[3], artTarget[3] * expandedScale, p * p);
     const center = Math.min(1, Math.max(0, (p - 0.32) / 0.42));
-    const edge = width - toggle[2] - lerp(2, 14 * expandedScale, p);
+    const edge = width - toggle[2] - lerp(panel.inset, 14 * expandedScale, p);
     toggle[0] = lerp(edge, expandedPlay[0] * expandedScale, center * center * (3 - 2 * center));
 
     const side = direction => {
@@ -56,8 +64,10 @@ export function capsuleLayout(progress, compactWidth, expandedScale, hasMedia, a
 
     return {
         width,
-        backdropOpacity: Math.round(106 * p * p),
-        height: lerp(COMPACT_HEIGHT, (hasMedia ? MEDIA_HEIGHT : EMPTY_HEIGHT) * expandedScale, p),
+        backdropOpacity: Math.round(lerp(130 * presence, 106, p)),
+        clockOpacity: Math.round(255 * Math.max(0, 1 - p * 4)),
+        sideOpacity: Math.round(panel.opacity * Math.max(0, 1 - p * 4)),
+        height: lerp(panelHeight, (hasMedia ? MEDIA_HEIGHT : EMPTY_HEIGHT) * expandedScale, p),
         titleScale: lerp(1, expandedScale, p),
         playIconSize: Math.round(lerp(12, 22 * expandedScale, p)),
         iconScale: lerp(0.57, expandedScale, p),

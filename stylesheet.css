@@ -12,15 +12,12 @@
     box-shadow: none;
 }
 
-.material-capsule-slot {
-    width: 196px;
-}
 
 .material-capsule-surface {
     padding: 0;
     margin: 0;
     border: none;
-    border-radius: 20px;
+    border-radius: 18px;
     box-shadow: none;
 }
 
@@ -51,4 +48,28 @@
     min-height: 0;
     margin: 0;
     padding: 0;
+}
+
+.material-clock {
+    font-weight: bold;
+    font-size: 1em;
+}
+
+.material-level {
+    border-radius: 99px;
+    background-color: white;
+}
+
+.material-capsule-frame {
+    background-color: rgba(30, 30, 34, 0.55);
+    color: white;
+}
+
+.material-capsule-frame.light {
+    background-color: rgba(250, 250, 250, 0.58);
+    color: #202024;
+}
+
+.material-capsule-frame.light .material-level {
+    background-color: #202024;
 }

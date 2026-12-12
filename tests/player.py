@@ -10,11 +10,32 @@ player = root + '.Player'
 
 
 class Player(dbus.service.Object):
+    status = 'Playing'
+
+    @dbus.service.signal(dbus.PROPERTIES_IFACE, signature='sa{sv}as')
+    def PropertiesChanged(self, interface, changes, invalidated):
+        pass
+
+    @dbus.service.method(player, in_signature='', out_signature='')
+    def PlayPause(self):
+        self.status = 'Paused' if self.status == 'Playing' else 'Playing'
+        self.PropertiesChanged(player, dict(PlaybackStatus=self.status), [])
+
+    @dbus.service.method(player, in_signature='', out_signature='')
+    def Stop(self):
+        self.status = 'Stopped'
+        self.PropertiesChanged(player, dict(PlaybackStatus=self.status), [])
+
+    @dbus.service.method(player, in_signature='', out_signature='')
+    def Next(self):
+        os.environ['TEST_ART_URL'] = 'file:///usr/share/backgrounds/gnome/blobs-l.svg'
+        self.PropertiesChanged(player, dict(Metadata=self.GetAll(player)['Metadata']), [])
+
     @dbus.service.method(dbus.PROPERTIES_IFACE, in_signature='s', out_signature='a{sv}')
     def GetAll(self, interface):
         if interface == root:
             return dict(Identity='Musik', CanRaise=True)
-        return dict(PlaybackStatus='Playing', CanControl=True, CanPause=True,
+        return dict(PlaybackStatus=self.status, CanControl=True, CanPause=True, CanPlay=True,
                     CanGoPrevious=True, CanGoNext=True, CanSeek=True,
                     Position=dbus.Int64(73000000),
                     Metadata=dbus.Dictionary({

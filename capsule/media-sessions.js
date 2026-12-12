@@ -156,8 +156,9 @@ export class MediaSessions {
         const status = entry => property(entry?.player, 'PlaybackStatus');
         this.#selected = status(current) === 'Playing'
             ? current
-            : entries.find(entry => status(entry) === 'Playing') ?? current ??
-                entries.find(entry => status(entry) === 'Paused') ?? entries[0] ?? null;
+            : entries.find(entry => status(entry) === 'Playing') ??
+                (status(current) === 'Paused' ? current : null) ??
+                entries.find(entry => status(entry) === 'Paused') ?? null;
         this.#onChanged?.(this.#selected);
     }
 

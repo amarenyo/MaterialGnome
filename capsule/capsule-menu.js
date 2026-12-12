@@ -6,9 +6,10 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {ArtworkLayer} from './artwork.js';
+import {Visualizer} from './visualizer.js';
+import {ArtworkLayer, notchMask} from './artwork.js';
 import {ActorSpring} from '../motion/actor-spring.js';
-import {capsuleLayout, COMPACT_HEIGHT, EMPTY_HEIGHT, EXPANDED_WIDTH, MEDIA_HEIGHT} from './capsule-layout.js';
+import {capsuleLayout, panelLayout, EMPTY_HEIGHT, EXPANDED_WIDTH, MEDIA_HEIGHT} from './capsule-layout.js';
 
 const MORPH_SPRING = {
     angularFrequency: 19,
@@ -19,6 +20,10 @@ const MORPH_SPRING = {
 
 const CapsuleActor = GObject.registerClass({
     Properties: {
+        'presence': GObject.ParamSpec.double('presence', null, null,
+            GObject.ParamFlags.READWRITE, -1, 2, 0),
+        'blend': GObject.ParamSpec.double('blend', null, null,
+            GObject.ParamFlags.READWRITE, -1, 2, 1),
         'morph-progress': GObject.ParamSpec.double('morph-progress', null, null,
             GObject.ParamFlags.READWRITE | GObject.ParamFlags.EXPLICIT_NOTIFY, -1, 2, 0),
     },
@@ -51,6 +56,21 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
     #parts;
     #spring;
     #keys;
+    #clock;
+    #levels;
+    #presence;
+    #blend;
+    #previousCover = new ArtworkLayer();
+    #previousBackdrop = new ArtworkLayer(true);
+    #current;
+    #notch = notchMask();
+    #surface = new St.Widget({
+        style_class: 'popup-menu-content material-capsule-surface bms-popup-blur-target',
+    });
+    #drift;
+    #playing = false;
+    #slotOpacity;
+    #settings = St.Settings.get();
     #hasMedia = false;
     #aspect = 1;
     #cover = new ArtworkLayer();
@@ -63,7 +83,7 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
         this.#parts = parts;
         this.actor = new CapsuleActor({
             name: 'material-capsule-card',
-            style_class: 'popup-menu-content material-capsule-surface bms-popup-blur-target',
+            style_class: 'material-capsule-frame',
             layout_manager: new Clutter.FixedLayout(),
             reactive: true,
             can_focus: true,
@@ -72,7 +92,16 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
         this.actor.set_keynav_flags(St.KeynavFlags.WRAP_VERTICALLY);
         global.focus_manager.add_group(this.actor);
 
+        this.actor.add_effect(this.#notch);
+        this.actor.add_child(this.#surface);
+        this.actor.add_child(this.#previousBackdrop.actor);
         this.actor.add_child(this.#backdrop.actor);
+        parts.art.add_child(this.#previousCover.actor);
+        this.#clock = new St.Label({style_class: 'material-clock'});
+        this.#clock.clutter_text.y_align = Clutter.ActorAlign.CENTER;
+        slot._clockDisplay.bind_property('text', this.#clock, 'text', GObject.BindingFlags.SYNC_CREATE);
+        this.actor.add_child(this.#clock);
+        this.#levels = new Visualizer(this.actor);
         parts.art.add_child(this.#cover.actor);
 
         // Add the shared controls last, above the secondary controls during the morph.
@@ -83,15 +112,42 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
         for (const actor of [parts.art, parts.title, parts.toggle])
             this.actor.add_child(actor);
 
+        this.#presence = new ActorSpring(this.actor, 'presence', MORPH_SPRING);
+        this.#blend = new ActorSpring(this.actor, 'blend', {...MORPH_SPRING, angularFrequency: 10});
+        this.actor.connect('notify::presence', () => this.#layout());
+        this.actor.connect('notify::blend', () => this.#layout());
+        this.#drift = Clutter.Timeline.new_for_actor(this.actor, 12000);
+        this.#drift.set_repeat_count(-1);
+        this.#drift.connect('new-frame', (_, ms) => {
+            const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+            const phase = ms * Math.PI / 6000;
+            this.#backdrop.drift(phase, scale);
+            if (this.#previousBackdrop.actor.visible)
+                this.#previousBackdrop.drift(phase, scale);
+        });
         this.#spring = new ActorSpring(this.actor, 'morph_progress', MORPH_SPRING);
         this.actor.connect('notify::morph-progress', () => this.#layout());
 
         const click = new Clutter.ClickGesture();
         click.connect('may-recognize', () => {
             const event = click.get_point_event(0);
+            if (event.type() === Clutter.EventType.BUTTON_PRESS && event.get_button() !== 1)
+                return false;
             return global.stage.get_event_actor(event) === this.actor;
         });
-        click.connect('recognize', () => this.toggle());
+        click.connect('recognize', () => {
+            if (this.#hasMedia || this.isOpen)
+                this.toggle();
+            else
+                this.#slot.menu.toggle();
+        });
+        this.actor.connect('event', (_actor, event) => {
+            if (event.type() !== Clutter.EventType.BUTTON_PRESS || event.get_button() !== 3)
+                return Clutter.EVENT_PROPAGATE;
+            this.close({animate: false});
+            this.#slot.menu.toggle();
+            return Clutter.EVENT_STOP;
+        });
         this.actor.add_action_full('material-capsule-toggle-surface', Clutter.EventPhase.BUBBLE, click);
 
         this.#keys = new Clutter.KeyController();
@@ -109,8 +165,23 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
     }
 
     attach() {
+        const syncTheme = () => {
+            const light = this.#surface.get_theme_node().get_foreground_color().red < 128;
+            this.actor.set_style_class_name(light ? 'material-capsule-frame light' : 'material-capsule-frame');
+        };
+        this.#surface.connect('style-changed', syncTheme);
+        syncTheme();
+        this.#slotOpacity = this.#slot.opacity;
+        this.#slot.opacity = 0;
         const sync = () => this.#scheduleLayout();
-        this.#slot.connectObject('notify::allocation', sync, 'notify::mapped', sync, this.actor);
+        this.#clock.connect('notify::text', sync);
+        this.#clock.connect('style-changed', sync);
+        this.#settings.connectObject('notify::reduced-motion', () => this.#syncPlayback(),
+            'notify::enable-animations', () => this.#syncPlayback(), this.actor);
+        this.actor.connect('notify::mapped', () => this.#syncPlayback());
+        this.actor.connect('destroy', () => this.#stopPlayback());
+        this.#slot.connectObject('notify::allocation', sync, 'notify::mapped', sync,
+            'destroy', () => { this.#slot = null; }, this.actor);
         Main.layoutManager.panelBox.connectObject(
             'notify::allocation', sync, 'notify::translation-y', sync, this.actor);
         Main.layoutManager.connectObject(
@@ -136,14 +207,48 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
     }
 
     setArtwork(content, aspect = 1, album = false) {
-        this.#aspect = album ? 1 : aspect;
+        const last = this.#current;
+        this.#current = content ? {content, aspect, ratio: album ? 1 : aspect} : null;
+        this.#previousCover.setImage(last?.content ?? null, last?.aspect ?? 1);
+        this.#previousBackdrop.setImage(last?.content ?? null, last?.aspect ?? 1);
+        this.#aspect = last?.ratio ?? this.#current?.ratio ?? 1;
         this.#cover.setImage(content, aspect);
         this.#backdrop.setImage(content, aspect);
+        if (!last && !content) {
+            this.#layout();
+            this.#syncPlayback();
+            return;
+        }
+        this.#blend.jumpTo(0);
+        this.#blend.animateTo(1);
+        this.#syncPlayback();
         this.#layout();
+    }
+
+    #stopPlayback() {
+        this.#drift.stop();
+        this.#levels.setActive(false);
+    }
+
+    #syncPlayback() {
+        const active = this.#playing && this.actor.mapped && this.#settings.enable_animations &&
+            this.#settings.reduced_motion !== St.ReducedMotion.REDUCE;
+        this.#levels.setActive(active && !this.isOpen);
+        if (active && this.#current) {
+            if (!this.#drift.is_playing())
+                this.#drift.start();
+        } else {
+            this.#drift.pause();
+        }
     }
 
     setMediaState(hasMedia, playing) {
         this.#hasMedia = hasMedia;
+        this.#playing = playing;
+        this.#presence.animateTo(hasMedia ? 1 : 0);
+        if (!hasMedia && this.isOpen)
+            this.close();
+        this.#syncPlayback();
         if (playing)
             this.actor.add_style_pseudo_class('playing');
         else
@@ -152,8 +257,9 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
     }
 
     open(params = {}) {
-        if (!this.#slot.mapped || !super.open(params))
+        if (!this.#slot?.mapped || !this.#hasMedia || !super.open(params))
             return false;
+        this.#syncPlayback();
         this.actor.get_parent().set_child_above_sibling(this.actor, null);
         if (params.animate === false)
             this.#spring.jumpTo(1);
@@ -169,11 +275,14 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
             this.#spring.jumpTo(0);
         else
             this.#spring.animateTo(0);
+        this.#syncPlayback();
         return true;
     }
 
     #layout() {
         const monitor = Main.layoutManager.primaryMonitor;
+        if (!this.#slot)
+            return;
         if (!this.#slot.mapped || !monitor) {
             this.close({animate: false});
             this.actor.hide();
@@ -188,30 +297,53 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
         if (slotWidth <= 0 || slotHeight <= 0)
             return;
 
-        const top = slotY + (slotHeight - scale * COMPACT_HEIGHT) / 2;
+        const [, top] = Main.layoutManager.panelBox.get_transformed_position();
+        const panelHeight = Main.panel.height / scale;
+        const clockWidth = Math.ceil(this.#clock.clutter_text.get_preferred_width(-1)[1] / scale);
+        const presence = Math.max(0, Math.min(1, this.actor.presence));
+        const panel = panelLayout(clockWidth, panelHeight, presence);
+        const blend = Math.max(0, Math.min(1, this.actor.blend));
+        const aspect = this.#aspect + ((this.#current?.ratio ?? 1) - this.#aspect) * blend;
         const expandedHeight = this.#hasMedia ? MEDIA_HEIGHT : EMPTY_HEIGHT;
         const expandedScale = Math.max(0.1, Math.min(1,
             (monitor.width / scale - 16) / EXPANDED_WIDTH,
             ((monitor.y + monitor.height - top) / scale - 8) / expandedHeight));
-        const layout = capsuleLayout(this.actor.morph_progress, slotWidth / scale,
-            expandedScale, this.#hasMedia, this.#aspect);
+        const layout = capsuleLayout(this.actor.morph_progress, panel.width,
+            expandedScale, this.#hasMedia || presence > 0, aspect, panelHeight, presence);
         const width = layout.width * scale;
         const x = Math.max(monitor.x, Math.min(
             slotX + (slotWidth - width) / 2, monitor.x + monitor.width - width));
         this.actor.set_position(Math.round(x), Math.round(top));
         this.actor.set_size(width, layout.height * scale);
+        // Blur my Shell creates a separate sibling, outside the notch mask.
+        this.#surface.set_position(8 * scale, 0);
+        this.#surface.set_size(width - 16 * scale, layout.height * scale);
         this.actor.show();
+        const density = this.actor.get_resource_scale();
+        this.#notch.set_uniform_float('shape', 4, [width * density, layout.height * scale * density,
+            8 * scale * density, Math.min(18, layout.height / 2) * scale * density]);
+        this.#clock.opacity = layout.clockOpacity;
+        this.#clock.set_position(Math.round((width - clockWidth * scale) / 2), 0);
+        this.#clock.set_size(clockWidth * scale, panelHeight * scale);
+        this.#levels.place(width - (panel.inset + panel.size / 2) * scale, panelHeight * scale,
+            scale, layout.sideOpacity);
 
         const {art, title, toggle} = this.#parts;
         place(art, layout.art, scale);
-        this.#cover.place(layout.art[2] * scale, layout.art[3] * scale, scale);
-        this.#backdrop.place(width, layout.height * scale, scale, layout.backdropOpacity);
+        art.opacity = panel.opacity;
+        const draw = (cover, background, amount) => {
+            cover.place(layout.art[2] * scale, layout.art[3] * scale, scale, Math.round(255 * amount));
+            background.place(width, layout.height * scale, scale, Math.round(layout.backdropOpacity * amount));
+        };
+        draw(this.#previousCover, this.#previousBackdrop, 1 - blend);
+        draw(this.#cover, this.#backdrop, blend);
+        title.visible = toggle.visible = this.#hasMedia && layout.detailOpacity > 0;
+        title.opacity = toggle.opacity = layout.detailOpacity;
         place(title, layout.title, scale, layout.titleScale);
         place(toggle, layout.toggle, scale);
         if (toggle.child.icon_size !== layout.playIconSize)
             toggle.child.icon_size = layout.playIconSize;
         art.get_first_child().set_scale(layout.iconScale, layout.iconScale);
-        toggle.visible = this.#hasMedia;
 
         for (const [name, actor] of Object.entries(this.#parts)) {
             if (name === 'art' || name === 'title' || name === 'toggle')
@@ -229,6 +361,11 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
         this.close({animate: false});
         if (this.#layoutRequest)
             GLib.source_remove(this.#layoutRequest);
+        if (this.#slot)
+            this.#slot.opacity = this.#slotOpacity;
+        this.#stopPlayback();
+        this.#presence.destroy();
+        this.#blend.destroy();
         this.#spring.destroy();
         this.sourceActor.remove_action(this.#keys);
         super.destroy();

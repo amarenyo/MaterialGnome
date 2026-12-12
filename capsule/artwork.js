@@ -36,7 +36,8 @@ export class ArtworkLayer {
             this.#image.add_effect(this.#blur);
         }
         this.actor.add_child(this.#image);
-        this.actor.add_effect(this.#mask);
+        if (!blurred)
+            this.actor.add_effect(this.#mask);
     }
 
     setImage(content, aspect) {
@@ -53,11 +54,37 @@ export class ArtworkLayer {
         this.actor.set_size(width, height);
         const radius = Math.min((this.#blur ? 20 : 12) * scale, width / 2, height / 2);
         const density = this.actor.get_resource_scale();
-        this.#mask.set_uniform_float('frame', 3, [width * density, height * density, radius * density]);
-        const [x, y, w, h] = coverBox(width, height, this.#aspect);
-        this.#image.set_position(x, y);
+        if (!this.#blur)
+            this.#mask.set_uniform_float('frame', 3, [width * density, height * density, radius * density]);
+        const pad = this.#blur ? scale * 36 : 0;
+        const [x, y, w, h] = coverBox(width + 2 * pad, height + 2 * pad, this.#aspect);
+        this.#image.set_position(x - pad, y - pad);
         this.#image.set_size(w, h);
         if (this.#blur)
-            this.#blur.radius = Math.round(64 * scale);
+            this.#blur.radius = Math.round(Math.min(64 * scale, height * 0.95));
     }
+
+    drift(phase, scale) {
+        this.#image.translation_x = Math.sin(phase) * 32 * scale;
+        this.#image.translation_y = Math.sin(phase * 2) * 28 * scale;
+    }
+}
+
+// Concave shoulders join the top edge. The lower corners curve inward.
+export function notchMask() {
+    const snippet = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, 'uniform vec4 shape;', `
+        vec2 uv = cogl_tex_coord_in[0].xy;
+        vec2 pixel = (uv - 0.5) / vec2(length(dFdx(uv)), length(dFdy(uv)));
+        float edge = shape.x * 0.5 - abs(pixel.x);
+        float y = pixel.y + shape.y * 0.5;
+        float shoulder = shape.z;
+        float r = shape.w;
+        float inset = shoulder;
+        if (y < shoulder)
+            inset = sqrt(max(0.0, shoulder * shoulder - (y - shoulder) * (y - shoulder)));
+        float bottom = max(0.0, y - shape.y + r);
+        inset += r - sqrt(max(0.0, r * r - bottom * bottom));
+        cogl_color_out *= smoothstep(-0.5, 0.5, edge - inset);
+    `);
+    return Clutter.ShaderEffect.new_with_snippet(snippet);
 }

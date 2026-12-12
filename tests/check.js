@@ -1,4 +1,5 @@
-import {capsuleLayout, coverBox} from '../capsule/capsule-layout.js';
+import {Levels} from '../capsule/levels.js';
+import {capsuleLayout, coverBox, panelLayout} from '../capsule/capsule-layout.js';
 import {MotionValue} from '../motion/motion-value.js';
 import {AppSwipe} from '../motion/app-swipe.js';
 import {pinchAction} from '../motion/pinch.js';
@@ -19,14 +20,8 @@ for (const scale of [0.75, 1]) {
             check(equal(cx(previous) + cx(next), 2 * cx(toggle)), 'control symmetry');
             check(equal(cy(previous), cy(toggle)) && equal(cy(next), cy(toggle)), 'control row');
             if (i === 0) {
-                check([art, title, toggle].every(b => cy(b) === 12), 'panel baseline');
-                check(l.titleScale === 1 && title.every(Number.isInteger), 'native panel text');
-                check(l.width - toggle[0] - toggle[2] === toggle[1] &&
-                    toggle[1] === 2 && toggle[2] === toggle[3], 'uniform button inset');
-                check((toggle[2] - l.playIconSize) % 2 === 0, 'pixel-aligned icon');
-                if (media)
-                    check(toggle[0] - title[0] - title[2] === title[0] - art[0] - art[2],
-                        'equal title gaps');
+                check(cy(art) === 16 && l.clockOpacity === 255, 'clock baseline');
+                check(l.detailOpacity === 0, 'no compact controls');
             }
             if (media && i === 100)
                 check(equal(cx(toggle), l.width / 2) && equal(cx(art), cx(toggle)), 'centre');
@@ -50,10 +45,29 @@ for (const aspect of [1, 16 / 9, 9 / 16, 4 / 3, 2.4]) {
             check(equal(cx(box), w / 2) && equal(cy(box), h / 2), 'centred crop');
         }
         if (i === 0)
-            check(width === 20 && height === 20 && !l.backdropOpacity, 'panel circle');
+            check(width === 24 && height === 24 && l.backdropOpacity > 0, 'panel circle');
         if (i === 100)
             check(equal(width / height, aspect) && equal(cx(l.art), l.width / 2), 'open thumbnail');
     }
+}
+
+for (const height of [24, 32, 40]) {
+    const off = panelLayout(100, height, 0);
+    const on = panelLayout(100, height, 1);
+    check(on.width > off.width && off.opacity === 0, 'expand on playback');
+    const panel = capsuleLayout(0, on.width, 1, true, 1, height);
+    check(panel.height === height && cy(panel.art) === height / 2, 'match panel height');
+    check(cx(panel.art) + cx(panel.toggle) === panel.width, 'balanced sides');
+}
+
+for (const [index, frequency] of [70, 850, 5800].entries()) {
+    const levels = new Levels();
+    const wave = Int16Array.from({length: 640}, (_, i) =>
+        1200 * Math.sin(2 * Math.PI * frequency * i / 16000));
+    const result = levels.sample(wave);
+    check(result[index] === Math.max(...result) && result[index] > 0, 'audio band');
+    levels.sample(new Int16Array(640));
+    check(levels.sample(new Int16Array(16000)).every(v => v < 0.01), 'decay to silence');
 }
 
 const spring = new MotionValue();
