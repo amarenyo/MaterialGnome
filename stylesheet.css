@@ -13,7 +13,7 @@
 }
 
 .material-capsule-slot {
-    width: 174px;
+    width: 196px;
 }
 
 .material-capsule-surface {
@@ -35,7 +35,8 @@
 }
 
 .material-capsule-title {
-    font-size: 1.15em;
+    padding-top: 2px;
+    font-size: 1.05em;
     font-weight: bold;
 }
 

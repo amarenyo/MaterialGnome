@@ -14,12 +14,20 @@ const equal = (a, b) => Math.abs(a - b) < 1e-6;
 for (const scale of [0.75, 1]) {
     for (const media of [true, false]) {
         for (let i = 0; i <= 100; i++) {
-            const l = capsuleLayout(i / 100, 174, scale, media);
+            const l = capsuleLayout(i / 100, 196, scale, media);
             const {previous, next, toggle, art, title} = l;
             check(equal(cx(previous) + cx(next), 2 * cx(toggle)), 'control symmetry');
             check(equal(cy(previous), cy(toggle)) && equal(cy(next), cy(toggle)), 'control row');
-            if (i === 0)
+            if (i === 0) {
                 check([art, title, toggle].every(b => cy(b) === 12), 'panel baseline');
+                check(l.titleScale === 1 && title.every(Number.isInteger), 'native panel text');
+                check(l.width - toggle[0] - toggle[2] === toggle[1] &&
+                    toggle[1] === 2 && toggle[2] === toggle[3], 'uniform button inset');
+                check((toggle[2] - l.playIconSize) % 2 === 0, 'pixel-aligned icon');
+                if (media)
+                    check(toggle[0] - title[0] - title[2] === title[0] - art[0] - art[2],
+                        'equal title gaps');
+            }
             if (media && i === 100)
                 check(equal(cx(toggle), l.width / 2) && equal(cx(art), cx(toggle)), 'centre');
             for (const b of [art, title, ...(media ? [toggle] : []),

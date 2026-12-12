@@ -184,7 +184,7 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
         const width = layout.width * scale;
         const x = Math.max(monitor.x, Math.min(
             slotX + (slotWidth - width) / 2, monitor.x + monitor.width - width));
-        this.actor.set_position(x, top);
+        this.actor.set_position(Math.round(x), Math.round(top));
         this.actor.set_size(width, layout.height * scale);
         this.actor.show();
 
@@ -192,7 +192,8 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
         place(art, layout.art, scale);
         place(title, layout.title, scale, layout.titleScale);
         place(toggle, layout.toggle, scale);
-        toggle.child.set_scale(layout.iconScale, layout.iconScale);
+        if (toggle.child.icon_size !== layout.playIconSize)
+            toggle.child.icon_size = layout.playIconSize;
         art.get_first_child().set_scale(layout.iconScale, layout.iconScale);
         toggle.visible = this.#hasMedia;
 

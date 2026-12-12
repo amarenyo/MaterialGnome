@@ -43,7 +43,7 @@ Strg+W kann je nach App auch das ganze Fenster schliessen. Neue Fenster setzen U
 
 `./build.sh` führt die GJS-Tests aus und baut das ZIP. `gjs -m tests/check.js` prüft Layout und Symmetrie über 101 Zwischenstände, Richtungswechsel, reduzierte Bewegung, Gestenschwellen und Abbruch. `tests/player.py` stellt einen MPRIS-Testdienst für einen separaten D-Bus bereit.
 
-Unter Fedora 45 mit GNOME Shell 51.1 in isolierten Wayland-Sitzungen geprüft, hell und dunkel mit und ohne Testplayer und mit St-Skalierungsfaktoren 1 und 2. Die kompakte Breite betrug 174 und 348 Pixel, die offene 356 und 712 Pixel. Die Skalierung wurde im Shell-Theme erzwungen. Physische HiDPI-Monitore und fraktionale Skalierung bleiben offen.
+Unter Fedora 45 mit GNOME Shell 51.1 in isolierten Wayland-Sitzungen geprüft, hell und dunkel mit und ohne Testplayer und mit St-Skalierungsfaktoren 1 und 2. Seit Version 8 ist die kompakte Capsule 196 logische Pixel breit. Der Titel wird bei 1920×1080 ohne nachträgliche Verkleinerung gerendert. Der runde Play-Button hat oben, unten und rechts jeweils zwei Pixel Abstand. [Vorschau bei 100 %](dist/panel-1080p.png) Die Skalierung wurde im Shell-Theme erzwungen. Physische HiDPI-Monitore und fraktionale Skalierung bleiben offen.
 
 Ab Version 7 verwaltet GNOME Fensteranimationen wieder vollständig selbst. Version 6 konnte beim Öffnen die Deckkraft auf 0 zurücksetzen. `./tests/window-visibility.sh` prüft in einer separaten GNOME-Sitzung mit GNOME Text Editor die Sichtbarkeit nach Öffnen, Übersicht und Wiederherstellen.
 
