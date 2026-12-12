@@ -4,6 +4,14 @@ Modulare Erweiterung für Fedora 45 und GNOME Shell 51. Die Medien-Capsule in de
 
 [Installationspaket](dist/material-gnome@amarenyo.shell-extension.zip) · [Aufnahme der Shell](dist/capsule.webm)
 
+## Cover und Thumbnails
+
+Die kompakte Capsule füllt den Kreis mit einem zentrierten Ausschnitt. Beim Öffnen bleiben Bilder mit Albumangabe (`xesam:album`) quadratisch zugeschnitten. Andere Thumbnails behalten ihr Seitenverhältnis. Die Capsule verwendet die tatsächlichen Abmessungen der geladenen Textur.
+
+Eine stark weichgezeichnete Kopie des Motivs blendet sich über dem Menü-Hintergrund ein. Mit Blur my Shell bleibt dessen Desktop-Weichzeichnung darunter sichtbar. Ohne lokales Bild erscheint nur das Musiksymbol.
+
+![Geöffnete Capsule mit Albumhintergrund](dist/album-1080p.png)
+
 ## Installation
 
 Aus dem Projektordner ausführen.
@@ -47,6 +55,6 @@ Unter Fedora 45 mit GNOME Shell 51.1 in isolierten Wayland-Sitzungen geprüft, h
 
 Ab Version 7 verwaltet GNOME Fensteranimationen wieder vollständig selbst. Version 6 konnte beim Öffnen die Deckkraft auf 0 zurücksetzen. `./tests/window-visibility.sh` prüft in einer separaten GNOME-Sitzung mit GNOME Text Editor die Sichtbarkeit nach Öffnen, Übersicht und Wiederherstellen.
 
-Die Testläufe erfassten die Animationen von Übersicht, App-Raster und Arbeitsflächen sowie die Blur-Ziele für Capsule und Schnelleinstellungen. Die übrigen Blur-Flächen wurden nicht einzeln visuell abgenommen. Simulierte Pinch-Ereignisse liefen mit GNOME Text Editor. Die echte Touchpad-Erkennung und das Verhalten in weiteren Apps müssen auf Hardware geprüft werden. Die Aufnahme zeigt einen Bildausschnitt der Test-Shell mit 10 Bildern pro Sekunde und simulierten Mediendaten.
+Die Testläufe erfassten die Animationen von Übersicht, App-Raster und Arbeitsflächen sowie die Blur-Ziele für Capsule und Schnelleinstellungen. Die übrigen Blur-Flächen wurden nicht einzeln visuell abgenommen. Simulierte Pinch-Ereignisse liefen mit GNOME Text Editor. Die echte Touchpad-Erkennung und das Verhalten in weiteren Apps müssen auf Hardware geprüft werden. Die Aufnahme aus Version 6 zeigt einen Bildausschnitt der Test-Shell mit 10 Bildern pro Sekunde und simulierten Mediendaten.
 
 Die Shell-Integration verwendet interne GNOME-51-Schnittstellen. Sie behält die nativen Übergänge und deren Abschlussbehandlung bei und berechnet die Federbewegung mit demselben Solver wie die Capsule.

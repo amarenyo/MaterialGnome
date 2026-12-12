@@ -56,6 +56,7 @@ export class MediaCapsule {
     #art;
     #fallbackArt;
     #artUrl = '';
+    #loader;
     #provider;
     #stateLabel;
     #title;
@@ -214,7 +215,7 @@ export class MediaCapsule {
         setAvailable(this.#raise, state.canRaise);
         this.#seek.reactive = state.canSeek && state.duration > 0;
         this.#seek.can_focus = this.#seek.reactive;
-        this.#showArtwork(state.artwork);
+        this.#showArtwork(state.artwork, state.hasAlbum !== previous?.hasAlbum);
         this.#showPosition();
         if (this.#menu.isOpen)
             void this.#refreshPosition();
@@ -223,8 +224,9 @@ export class MediaCapsule {
     #showArtwork(url, reload = false) {
         if (!reload && this.#artUrl === url)
             return;
-        if (this.#art.get_n_children() > 1)
-            this.#art.get_last_child().destroy();
+        this.#loader?.destroy();
+        this.#loader = null;
+        this.#menu.setArtwork(null);
         this.#artUrl = url;
         this.#fallbackArt.show();
 
@@ -235,16 +237,25 @@ export class MediaCapsule {
             return;
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const artwork = St.TextureCache.get_default().load_file_async(file,
-            328 * scale, 166 * scale, scale, this.#art.get_resource_scale());
-        artwork.x_align = Clutter.ActorAlign.FILL;
-        artwork.y_align = Clutter.ActorAlign.FILL;
-        artwork.content_gravity = Clutter.ContentGravity.RESIZE_ASPECT;
-        const syncFallback = () => {
-            this.#fallbackArt.visible = artwork.opacity === 0;
+            512 * scale, 512 * scale, scale, this.#art.get_resource_scale());
+        this.#loader = artwork;
+        const sync = () => {
+            if (this.#loader !== artwork || !artwork.content || artwork.opacity === 0)
+                return;
+            const texture = artwork.content.get_texture();
+            // St.ImageContent may report the requested square instead of the decoded size.
+            if (!texture)
+                return;
+            const width = texture.get_width();
+            const height = texture.get_height();
+            if (width <= 0 || height <= 0)
+                return;
+            this.#fallbackArt.hide();
+            this.#menu.setArtwork(artwork.content, width / height, this.#state?.hasAlbum);
         };
-        artwork.connect('notify::opacity', syncFallback);
-        syncFallback();
-        this.#art.add_child(artwork);
+        artwork.connect('notify::opacity', sync);
+        artwork.connect('notify::content', sync);
+        sync();
     }
 
     #control(action) {
@@ -298,6 +309,8 @@ export class MediaCapsule {
     }
 
     #disconnectPlayer() {
+        this.#loader?.destroy();
+        this.#loader = null;
         this.#stopPolling();
         this.#sessions?.destroy();
         this.#sessions = null;

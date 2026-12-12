@@ -6,6 +6,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
+import {ArtworkLayer} from './artwork.js';
 import {ActorSpring} from '../motion/actor-spring.js';
 import {capsuleLayout, COMPACT_HEIGHT, EMPTY_HEIGHT, EXPANDED_WIDTH, MEDIA_HEIGHT} from './capsule-layout.js';
 
@@ -51,6 +52,9 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
     #spring;
     #keys;
     #hasMedia = false;
+    #aspect = 1;
+    #cover = new ArtworkLayer();
+    #backdrop = new ArtworkLayer(true);
     #layoutRequest = 0;
 
     constructor(source, slot, parts) {
@@ -67,6 +71,9 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
         });
         this.actor.set_keynav_flags(St.KeynavFlags.WRAP_VERTICALLY);
         global.focus_manager.add_group(this.actor);
+
+        this.actor.add_child(this.#backdrop.actor);
+        parts.art.add_child(this.#cover.actor);
 
         // Add the shared controls last, above the secondary controls during the morph.
         for (const [name, actor] of Object.entries(parts)) {
@@ -128,6 +135,13 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
         return false;
     }
 
+    setArtwork(content, aspect = 1, album = false) {
+        this.#aspect = album ? 1 : aspect;
+        this.#cover.setImage(content, aspect);
+        this.#backdrop.setImage(content, aspect);
+        this.#layout();
+    }
+
     setMediaState(hasMedia, playing) {
         this.#hasMedia = hasMedia;
         if (playing)
@@ -180,7 +194,7 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
             (monitor.width / scale - 16) / EXPANDED_WIDTH,
             ((monitor.y + monitor.height - top) / scale - 8) / expandedHeight));
         const layout = capsuleLayout(this.actor.morph_progress, slotWidth / scale,
-            expandedScale, this.#hasMedia);
+            expandedScale, this.#hasMedia, this.#aspect);
         const width = layout.width * scale;
         const x = Math.max(monitor.x, Math.min(
             slotX + (slotWidth - width) / 2, monitor.x + monitor.width - width));
@@ -190,6 +204,8 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
 
         const {art, title, toggle} = this.#parts;
         place(art, layout.art, scale);
+        this.#cover.place(layout.art[2] * scale, layout.art[3] * scale, scale);
+        this.#backdrop.place(width, layout.height * scale, scale, layout.backdropOpacity);
         place(title, layout.title, scale, layout.titleScale);
         place(toggle, layout.toggle, scale);
         if (toggle.child.icon_size !== layout.playIconSize)

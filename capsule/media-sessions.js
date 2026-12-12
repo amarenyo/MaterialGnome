@@ -45,6 +45,7 @@ export function readPlayer(session) {
         title: typeof title === 'string' ? title : '',
         identity: typeof identity === 'string' && identity ? identity : 'Medienplayer',
         status,
+        hasAlbum: Boolean(metadataValue(metadata, 'xesam:album')),
         artwork: typeof artwork === 'string' ? artwork : '',
         duration: Number.isFinite(duration) && duration > 0 ? duration : 0,
         trackId: isTrackId(trackId) ? trackId : null,

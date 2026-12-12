@@ -1,4 +1,5 @@
 """Small MPRIS fixture for a private session bus."""
+import os
 import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
@@ -17,10 +18,11 @@ class Player(dbus.service.Object):
                     CanGoPrevious=True, CanGoNext=True, CanSeek=True,
                     Position=dbus.Int64(73000000),
                     Metadata=dbus.Dictionary({
+                        'xesam:album': os.getenv('TEST_ALBUM', ''),
                         'xesam:title': 'Midnight Drive',
                         'mpris:trackid': dbus.ObjectPath('/track/1'),
                         'mpris:length': dbus.Int64(218000000),
-                        'mpris:artUrl': 'file:///usr/share/backgrounds/gnome/blobs-d.svg'
+                        'mpris:artUrl': os.getenv('TEST_ART_URL', 'file:///usr/share/backgrounds/gnome/blobs-d.svg')
                     }, signature='sv'))
 
     @dbus.service.method(dbus.PROPERTIES_IFACE, in_signature='ss', out_signature='v')

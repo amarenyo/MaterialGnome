@@ -1,4 +1,4 @@
-import {capsuleLayout} from '../capsule/capsule-layout.js';
+import {capsuleLayout, coverBox} from '../capsule/capsule-layout.js';
 import {MotionValue} from '../motion/motion-value.js';
 import {AppSwipe} from '../motion/app-swipe.js';
 import {pinchAction} from '../motion/pinch.js';
@@ -36,6 +36,23 @@ for (const scale of [0.75, 1]) {
                     b[1] + b[3] <= l.height + 0.01, 'bounds ' + i + ' ' + b);
             }
         }
+    }
+}
+
+for (const aspect of [1, 16 / 9, 9 / 16, 4 / 3, 2.4]) {
+    for (let i = 0; i <= 100; i++) {
+        const l = capsuleLayout(i / 100, 196, 1, true, aspect);
+        const [, , width, height] = l.art;
+        for (const [w, h] of [[width, height], [l.width, l.height]]) {
+            const box = coverBox(w, h, aspect);
+            check(equal(box[2] / box[3], aspect), 'undistorted texture');
+            check(box[0] <= 1e-6 && box[1] <= 1e-6, 'no letterboxing');
+            check(equal(cx(box), w / 2) && equal(cy(box), h / 2), 'centred crop');
+        }
+        if (i === 0)
+            check(width === 20 && height === 20 && !l.backdropOpacity, 'panel circle');
+        if (i === 100)
+            check(equal(width / height, aspect) && equal(cx(l.art), l.width / 2), 'open thumbnail');
     }
 }
 

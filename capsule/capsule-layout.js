@@ -3,8 +3,13 @@ export const EXPANDED_WIDTH = 356;
 export const MEDIA_HEIGHT = 362;
 export const EMPTY_HEIGHT = 96;
 
-const compactArt = [4, 4, 16, 16];
-const expandedArt = [14, 43, 328, 166];
+const compactArt = [2, 2, 20, 20];
+
+export function coverBox(width, height, aspect) {
+    const w = Math.max(width, height * aspect);
+    const h = w / aspect;
+    return [(width - w) / 2, (height - h) / 2, w, h];
+}
 
 function lerp(from, to, progress) {
     return from + (to - from) * progress;
@@ -14,14 +19,18 @@ function lerpBox(from, to, progress, scale) {
     return from.map((value, index) => lerp(value, to[index] * scale, progress));
 }
 
-export function capsuleLayout(progress, compactWidth, expandedScale, hasMedia) {
+export function capsuleLayout(progress, compactWidth, expandedScale, hasMedia, aspect = 1) {
     const p = Math.max(0, Math.min(1, progress));
     const width = lerp(compactWidth, EXPANDED_WIDTH * expandedScale, p);
     const box = (from, to) => lerpBox(from, to, p, expandedScale);
     const compactPlay = [compactWidth - 22, 2, 20, 20];
-    const compactTitle = [27, 1, Math.max(1, compactWidth - (hasMedia ? 56 : 34)), 22];
+    const compactTitle = [29, 1, Math.max(1, compactWidth - (hasMedia ? 58 : 34)), 22];
     const titleTarget = hasMedia ? [14, 220, 328, 24] : [68, 28, 274, 25];
-    const artTarget = hasMedia ? expandedArt : [14, 27, 42, 42];
+    const artWidth = Math.min(328, 166 * aspect);
+    const artHeight = artWidth / aspect;
+    const artTarget = hasMedia
+        ? [(EXPANDED_WIDTH - artWidth) / 2, 43 + (166 - artHeight) / 2, artWidth, artHeight]
+        : [14, 27, 42, 42];
     const title = box(compactTitle, titleTarget);
     const art = box(compactArt, artTarget);
     const expandedPlay = [156, 306, 44, 44];
@@ -31,7 +40,8 @@ export function capsuleLayout(progress, compactWidth, expandedScale, hasMedia) {
     // Give the shared elements room to move apart before the image and title
     // widen into the space that the other controls have just vacated.
     title[2] = lerp(compactTitle[2], titleTarget[2] * expandedScale, p * p);
-    art[2] = lerp(compactArt[2], artTarget[2] * expandedScale, p ** 3);
+    art[0] = lerp(compactArt[0], artTarget[0] * expandedScale, p * p);
+    art[2] = lerp(compactArt[2], artTarget[2] * expandedScale, p * p);
     art[3] = lerp(compactArt[3], artTarget[3] * expandedScale, p * p);
     const center = Math.min(1, Math.max(0, (p - 0.32) / 0.42));
     const edge = width - toggle[2] - lerp(2, 14 * expandedScale, p);
@@ -46,6 +56,7 @@ export function capsuleLayout(progress, compactWidth, expandedScale, hasMedia) {
 
     return {
         width,
+        backdropOpacity: Math.round(106 * p * p),
         height: lerp(COMPACT_HEIGHT, (hasMedia ? MEDIA_HEIGHT : EMPTY_HEIGHT) * expandedScale, p),
         titleScale: lerp(1, expandedScale, p),
         playIconSize: Math.round(lerp(12, 22 * expandedScale, p)),
