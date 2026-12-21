@@ -101,6 +101,12 @@ for (const direction of [-1, 1]) {
     swipe.begin(3, 400);
     swipe.update(100, 0, 450);
     check(swipe.end(460, true) === 0, 'cancel');
+    swipe.begin(3, 500);
+    check(swipe.update(direction * 16, 0, 510) === direction, 'immediate selection');
+    check(swipe.update(direction * 90, 0, 515) === 2 * direction, 'second selection');
+    check(swipe.update(-direction * 5, 0, 520) === 2 * direction, 'jitter');
+    check(swipe.update(-direction * 10, 0, 525) === direction, 'reverse');
+    check(swipe.end(526, false) === direction, 'release keeps highlight');
 }
 
 const meter = new MeterMotion();

@@ -61,7 +61,15 @@ Optional aktiviert `./configure-blur.sh` die Erweiterung und setzt die Blur-Scha
 
 Strg+W kann je nach App auch das ganze Fenster schliessen. Neue Fenster setzen Unterstützung durch die App voraus. Bei Abbruch oder Fokuswechsel verwirft die Erweiterung die Pinch-Geste. Vertikale Wischgesten bleiben bei GNOME.
 
+## Bewegung und Navigation
+
+Ab Version 12 öffnet die Super-Taste die Übersicht mit einer weicheren Federbewegung. Beim vertikalen Wischen ins App-Raster folgt die Ansicht den Fingern und federt nach dem Loslassen ins Ziel. Am Rand des Rasters und der Arbeitsflächen gibt die Ansicht kurz nach. Bei reduzierter Bewegung entfällt der Effekt.
+
+Beim horizontalen Wischen mit drei Fingern wird sofort die benachbarte App markiert. Weiterwischen blättert durch die Liste, Zurückwischen ändert die Auswahl. Beim Loslassen erhält die markierte App den Fokus. Die Auswahl läuft wie bei Alt+Tab im Kreis.
+
 ## Entwicklung und Prüfung
+
+`./tests/navigation.sh` prüft in einer isolierten GNOME-Shell mit Texteditor und Taschenrechner die Auswahl und den tatsächlichen Fensterfokus. Der Test nutzt eine virtuelle Super-Taste und simulierte Wischbewegungen und prüft auch das Zurückfedern am Rand des App-Rasters.
 
 `./build.sh` führt die GJS-Tests aus und baut das ZIP. `gjs -m tests/check.js` prüft Layout und Symmetrie über 101 Zwischenstände, Richtungswechsel, reduzierte Bewegung, Gestenschwellen und Abbruch. `tests/player.py` stellt einen MPRIS-Testdienst für einen separaten D-Bus bereit.
 

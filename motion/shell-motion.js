@@ -12,6 +12,7 @@ function selected(actor) {
     // Only opt in to explicit adjustments and workspace progress.
     return actor.constructor.name === 'MonitorGroup' ||
         actor === controls?._stateAdjustment ||
+        actor === controls?._workspaceAdjustment ||
         actor === controls?.appDisplay?._adjustment;
 }
 
@@ -20,7 +21,88 @@ export class ShellMotion {
     #active = new Map();
     #speeds = new WeakMap();
 
+    #rebounds = new Map();
+
+    #watchEdges() {
+        const controls = Main.overview._overview?.controls;
+        if (!controls)
+            return;
+        const apps = controls.appDisplay;
+        const workspaces = controls._workspacesDisplay;
+        const desktop = Main.wm._workspaceAnimation;
+        const motion = this;
+        const overview = Main.overview._swipeTracker;
+        if (overview?._endGesture) {
+            // GNOME 51 ignores zero-progress updates but would still request
+            // HIDDEN -> HIDING on release after swiping past the desktop.
+            this.#injections.overrideMethod(overview, '_endGesture', original => function (...args) {
+                if (this._snapPoints?.length && this._progress === 0 &&
+                    Main.overview._shownState === 'HIDDEN' && controls._stateAdjustment.gestureInProgress) {
+                    this._reset();
+                    controls.prepareToLeaveOverview();
+                    controls._stateAdjustment.gestureInProgress = false;
+                    return;
+                }
+                return original.apply(this, args);
+            });
+        }
+        if (apps?.goToPage) {
+            this.#injections.overrideMethod(apps, 'goToPage', original => function (page, animate = true) {
+                const count = this._grid.nPages;
+                if (animate && count && (page < 0 || page >= count))
+                    motion.#bounce(this, 'translation_x', page < 0 ? 1 : -1);
+                return original.call(this, page, animate);
+            });
+        }
+
+        for (const [tracker, axis, actors] of [
+            [Main.overview._swipeTracker, 'translation_y', () => [controls]],
+            [apps?._swipeTracker, 'translation_x', () => [apps]],
+            [workspaces?._swipeTracker, 'translation_x', () => [workspaces]],
+            [desktop?._swipeTracker, 'translation_x', () => desktop._switchData?.monitors ?? []],
+        ]) {
+            if (!tracker?._updateGesture)
+                continue;
+            this.#injections.overrideMethod(tracker, '_updateGesture', original => function (delta, distance) {
+                const result = original.call(this, delta, distance);
+                const points = this._snapPoints;
+                if (delta && points?.length && this._progress === points.at(delta > 0 ? -1 : 0)) {
+                    for (const actor of actors())
+                        motion.#bounce(actor, axis, -Math.sign(delta));
+                }
+                return result;
+            });
+        }
+    }
+
+    // Only move presentation containers. Never overshoot Shell's state indices.
+    #bounce(actor, axis, direction) {
+        const settings = St.Settings.get();
+        if (!actor?.mapped || this.#rebounds.has(actor) || !settings.enable_animations ||
+            settings.reduced_motion === St.ReducedMotion.REDUCE)
+            return;
+        const base = actor[axis];
+        const timeline = Clutter.Timeline.new_for_actor(actor, 420);
+        const cleanup = () => {
+            this.#rebounds.delete(actor);
+            timeline.stop();
+            actor.disconnect(destroy);
+            actor.disconnect(hidden);
+            actor[axis] = base;
+        };
+        const destroy = actor.connect('destroy', cleanup);
+        const hidden = actor.connect('notify::mapped', cleanup);
+        this.#rebounds.set(actor, cleanup);
+        const velocity = direction * 540 * St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        timeline.connect('new-frame', (_, ms) => {
+            actor[axis] = base + stepSpring(0, velocity, ms / 1000, 21, 0.57).offset;
+        });
+        timeline.connect('completed', cleanup);
+        timeline.start();
+    }
+
     constructor() {
+        this.#watchEdges();
         const motion = this;
         for (const [proto, methods] of [
             [Clutter.Actor.prototype, ['ease_property', 'ease_property_async']],
@@ -37,6 +119,10 @@ export class ShellMotion {
                     if (!settings.enable_animations || settings.reduced_motion === St.ReducedMotion.REDUCE) {
                         args[args.length - 1] = {...params, duration: 0, delay: 0};
                         return original.apply(this, args);
+                    }
+                    if (params.duration > 0) {
+                        const extra = Math.min(80, params.duration * 0.32);
+                        args[args.length - 1] = {...params, duration: Math.round(params.duration + extra)};
                     }
                     const result = original.apply(this, args);
                     motion.#attach(this, this instanceof St.Adjustment ? 'value' : args[0]);
@@ -65,16 +151,18 @@ export class ShellMotion {
         const seconds = transition.get_duration() / 1000;
         if (!seconds)
             return;
-        const frequency = 8 / seconds;
+        const frequency = 6.2 / seconds;
+        const lower = Math.min(from, to);
+        const upper = Math.max(from, to);
         const frame = transition.connect_after('new-frame', (_, elapsed) => {
             const t = Math.min(1, elapsed / (seconds * 1000));
-            const state = stepSpring(from - to, speed, t * seconds, frequency, 1);
+            const state = stepSpring(from - to, speed, t * seconds, frequency, 0.86);
             speeds.set(name, {
                 velocity: state.velocity * (1 - t ** 4) - 4 * t ** 3 * state.offset / seconds,
                 time: GLib.get_monotonic_time(),
             });
             // Taper the residual to zero so the final frame lands exactly.
-            actor[name] = to + state.offset * (1 - t ** 4);
+            actor[name] = Math.clamp(to + state.offset * (1 - t ** 4), lower, upper);
         });
         const stopped = transition.connect('stopped', (_, finished) => {
             if (finished)
@@ -92,6 +180,8 @@ export class ShellMotion {
 
     destroy() {
         this.#injections.clear();
+        for (const cleanup of this.#rebounds.values())
+            cleanup();
         for (const transition of this.#active.keys())
             this.#detach(transition);
     }

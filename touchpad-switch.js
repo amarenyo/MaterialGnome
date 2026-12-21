@@ -10,20 +10,18 @@ import {AppSwipe} from './motion/app-swipe.js';
 
 const TouchpadAppSwitcher = GObject.registerClass(
 class TouchpadAppSwitcher extends AppSwitcherPopup {
-    _initialSelection() {
-        this._select(0, null, true);
-    }
-
-    _resetNoModsTimeout() {
-        // The end of the swipe, rather than a timer or modifier, confirms the popup.
-    }
-
     open() {
         if (this._items.length < 2)
             return false;
-        if (!this.show(false, 'switch-applications', 0))
-            return false;
-        this._showImmediately();
+
+        // A modal keyboard grab can interrupt the stage's touchpad stream.
+        this.reactive = false;
+        this._switcherList.reactive = false;
+        this.add_child(this._switcherList);
+        this._switcherList.connect('item-removed', this._itemRemoved.bind(this));
+        Main.overview.connectObject('showing', () => this.destroy(), this);
+        this.visible = true;
+        this.get_allocation_box();
         return true;
     }
 
@@ -34,16 +32,16 @@ class TouchpadAppSwitcher extends AppSwitcherPopup {
 
         const direction = Clutter.get_default_text_direction() === Clutter.TextDirection.RTL ? 1 : -1;
         const index = ((offset * direction % count) + count) % count;
-        if (index !== this._selectedIndex)
+        if (index !== this._selectedIndex || !this._highlighted)
             this._select(index, null, true);
+        this._highlighted = true;
     }
 
-    commit(offset, time) {
-        this.selectOffset(offset);
-        if (this._items.length > 0 && this._selectedIndex !== 0)
-            this._finish(time);
-        else
-            this.fadeAndDestroy();
+    commit(time) {
+        if (Main.actionMode === Shell.ActionMode.NORMAL &&
+            this._items[this._selectedIndex]?.cachedWindows.length && this._selectedIndex !== 0)
+            Main.activateWindow(this._items[this._selectedIndex].cachedWindows[0], time);
+        this.fadeAndDestroy();
     }
 
     fadeAndDestroy() {
@@ -128,12 +126,12 @@ export class TouchpadSwitch {
             phase === Clutter.TouchpadGesturePhase.CANCEL) {
             const claimed = this.#gesture.claimed;
             const cancelled = phase === Clutter.TouchpadGesturePhase.CANCEL;
-            const offset = this.#gesture.end(timestampMs, cancelled);
+            this.#gesture.end(timestampMs, cancelled);
             if (claimed && this.#popup) {
                 if (cancelled)
                     this.#popup.fadeAndDestroy();
                 else
-                    this.#popup.commit(offset, event.get_time());
+                    this.#popup.commit(event.get_time());
             }
             return claimed ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
         }

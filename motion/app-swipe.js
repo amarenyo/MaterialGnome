@@ -1,45 +1,31 @@
-import {AdaptiveFilter} from './adaptive-filter.js';
-
 const AXIS_THRESHOLD = 16;
-const FIRST_STEP = 48;
-const NEXT_STEP = 72;
-const PROJECTION_SECONDS = 0.06;
-
-function offsetForDistance(distance) {
-    const magnitude = Math.abs(distance);
-    if (magnitude < FIRST_STEP)
-        return 0;
-    return Math.sign(distance) * (1 + Math.floor((magnitude - FIRST_STEP) / NEXT_STEP));
-}
+const STEP = 88;
+const HYSTERESIS = 8;
 
 // Match GNOME's axis decision so that a vertical overview swipe can pass through.
 export class AppSwipe {
-    #filter = new AdaptiveFilter();
+    #offset = 0;
     #state = 'ignored';
     #horizontal;
     #vertical;
-    #timestamp;
 
     get claimed() {
         return this.#state === 'horizontal';
     }
 
-    begin(fingers, timestampMs) {
+    begin(fingers, _timestampMs) {
         this.#horizontal = 0;
         this.#vertical = 0;
-        this.#timestamp = timestampMs;
-        this.#filter.reset(0, timestampMs);
+        this.#offset = 0;
         this.#state = fingers === 3 ? 'pending' : 'ignored';
     }
 
-    update(dx, dy, timestampMs) {
+    update(dx, dy, _timestampMs) {
         if (this.#state === 'ignored')
             return null;
 
         this.#horizontal += dx;
         this.#vertical += dy;
-        this.#timestamp = Math.max(this.#timestamp, timestampMs);
-        this.#filter.sample(this.#horizontal, this.#timestamp);
 
         if (this.#state === 'pending') {
             if (Math.hypot(this.#horizontal, this.#vertical) < AXIS_THRESHOLD)
@@ -51,27 +37,24 @@ export class AppSwipe {
             }
 
             this.#state = 'horizontal';
+            this.#offset = Math.sign(this.#horizontal);
         }
 
-        return offsetForDistance(this.#filter.value);
+        // Keep the current highlight through small reversals near a boundary.
+        const sign = Math.sign(this.#horizontal);
+        const distance = Math.abs(this.#horizontal);
+        const previous = sign === Math.sign(this.#offset) ? Math.abs(this.#offset) : 0;
+        const threshold = AXIS_THRESHOLD + previous * STEP;
+        if (!previous || distance >= threshold || distance < threshold - STEP - HYSTERESIS) {
+            const steps = 1 + Math.floor((distance - AXIS_THRESHOLD) / STEP);
+            this.#offset = sign * Math.max(steps, 0);
+        }
+        return this.#offset;
     }
 
-    end(timestampMs, cancelled) {
-        const claimed = this.claimed;
+    end(_timestampMs, cancelled) {
+        const offset = this.claimed && !cancelled ? this.#offset : 0;
         this.#state = 'ignored';
-        if (!claimed || cancelled)
-            return 0;
-
-        const velocity = this.#filter.velocityAt(Math.max(this.#timestamp, timestampMs));
-        // A flick can confirm a short swipe without skipping additional apps
-        // or choosing the opposite direction while the user is reversing.
-        const position = this.#filter.value;
-        const offset = offsetForDistance(position);
-        if (offset !== 0 || position * velocity <= 0)
-            return offset;
-
-        return Math.abs(position + velocity * PROJECTION_SECONDS) >= FIRST_STEP
-            ? Math.sign(position)
-            : 0;
+        return offset;
     }
 }
