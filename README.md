@@ -63,6 +63,8 @@ Strg+W kann je nach App auch das ganze Fenster schliessen. Neue Fenster setzen U
 
 ## Bewegung und Navigation
 
+Version 14 blendet bei XWayland-Fenstern der Fensterklasse `Chatgpt` (Codex) das alte Standbild beim Kacheln aus. Falls GNOME beim Zurückschalten nur einen Pixel Breite oder Höhe meldet, stellt die Erweiterung die zuvor gespeicherte Fenstergrösse wieder her. Der Test nutzt ein GTK-3-Testfenster mit derselben Fensterklasse und zweimal Super+Links.
+
 Version 13 hält den Hintergrund des Panels bei aktivem Blur my Shell leicht abgedunkelt. Das optionale Blur-Skript lässt die Unschärfe auch in der Übersicht aktiv. Mit `TEST_BLUR=1 ./tests/navigation.sh` lässt sich die Hintergrundfarbe beim Überfahren der Aktivitäten-Schaltfläche in einer isolierten Shell prüfen. Dafür muss Blur my Shell im Benutzerprofil installiert sein.
 
 Ab Version 12 öffnet die Super-Taste die Übersicht mit einer weicheren Federbewegung. Beim vertikalen Wischen ins App-Raster folgt die Ansicht den Fingern und federt nach dem Loslassen ins Ziel. Am Rand des Rasters und der Arbeitsflächen gibt die Ansicht kurz nach. Bei reduzierter Bewegung entfällt der Effekt.

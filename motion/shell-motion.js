@@ -1,5 +1,6 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -105,6 +106,29 @@ export class ShellMotion {
 
     constructor() {
         this.#watchEdges();
+        // XWayland Codex reflows text immediately. Keep Shell's live resize
+        // animation but don't composite a second copy of the old text.
+        const previousFrames = new WeakMap();
+        global.window_manager.connectObject('size-change', (_, actor, change, oldRect) => {
+            const window = actor.meta_window;
+            if (window?.get_client_type() !== Meta.WindowClientType.X11 ||
+                window.get_wm_class()?.toLowerCase() !== 'chatgpt')
+                return;
+            actor.__animationInfo?.clone?.hide();
+            if (change === Meta.SizeChange.MAXIMIZE && oldRect.width > 1 && oldRect.height > 1)
+                previousFrames.set(window, oldRect.copy());
+        }, 'size-changed', (_, actor) => {
+            const window = actor.meta_window;
+            const previous = previousFrames.get(window);
+            if (!previous)
+                return;
+            const frame = window.get_frame_rect();
+            if (frame.width > 1 && frame.height > 1)
+                return;
+            // Mutter can restore a 1x1 frame on a second Super+Left.
+            previousFrames.delete(window);
+            window.move_resize_frame(true, previous.x, previous.y, previous.width, previous.height);
+        }, this);
         const motion = this;
         for (const [proto, methods] of [
             [Clutter.Actor.prototype, ['ease_property', 'ease_property_async']],
@@ -183,6 +207,7 @@ export class ShellMotion {
     }
 
     destroy() {
+        global.window_manager.disconnectObject(this);
         this.#injections.clear();
         for (const cleanup of this.#rebounds.values())
             cleanup();
