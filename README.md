@@ -63,7 +63,7 @@ Strg+W kann je nach App auch das ganze Fenster schliessen. Neue Fenster setzen U
 
 ## Bewegung und Navigation
 
-Version 14 blendet bei XWayland-Fenstern der Fensterklasse `Chatgpt` (Codex) das alte Standbild beim Kacheln aus. Falls GNOME beim Zurückschalten nur einen Pixel Breite oder Höhe meldet, stellt die Erweiterung die zuvor gespeicherte Fenstergrösse wieder her. Der Test nutzt ein GTK-3-Testfenster mit derselben Fensterklasse und zweimal Super+Links.
+Version 15 speichert beim ersten Andocken eines XWayland-Fensters der Klasse `Chatgpt` (Codex) dessen freie Position und Grösse. Beim Wechsel der Bildschirmseite bleibt diese Geometrie erhalten. Beim Lösen korrigiert die Erweiterung ein von GNOME gemeldetes Ein-Pixel-Fenster oder einen verbliebenen Kachelrahmen. Wie in Version 14 bleibt das alte Standbild beim Kacheln ausgeblendet. Der Test nutzt ein GTK-3-Fenster mit derselben Fensterklasse und prüft beide Richtungen, Seitenwechsel, manuelles Ändern der Grösse und Maximieren.
 
 Version 13 hält den Hintergrund des Panels bei aktivem Blur my Shell leicht abgedunkelt. Das optionale Blur-Skript lässt die Unschärfe auch in der Übersicht aktiv. Mit `TEST_BLUR=1 ./tests/navigation.sh` lässt sich die Hintergrundfarbe beim Überfahren der Aktivitäten-Schaltfläche in einer isolierten Shell prüfen. Dafür muss Blur my Shell im Benutzerprofil installiert sein.
 

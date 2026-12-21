@@ -108,25 +108,38 @@ export class ShellMotion {
         this.#watchEdges();
         // XWayland Codex reflows text immediately. Keep Shell's live resize
         // animation but don't composite a second copy of the old text.
-        const previousFrames = new WeakMap();
+        const freeFrames = new WeakMap();
+        const restoring = new WeakSet();
         global.window_manager.connectObject('size-change', (_, actor, change, oldRect) => {
             const window = actor.meta_window;
             if (window?.get_client_type() !== Meta.WindowClientType.X11 ||
                 window.get_wm_class()?.toLowerCase() !== 'chatgpt')
                 return;
             actor.__animationInfo?.clone?.hide();
-            if (change === Meta.SizeChange.MAXIMIZE && oldRect.width > 1 && oldRect.height > 1)
-                previousFrames.set(window, oldRect.copy());
+            // Mutter emits MAXIMIZE for both tiling and changing sides.
+            // The flags already describe the destination at this point.
+            restoring.delete(window);
+            if (change === Meta.SizeChange.MAXIMIZE && !freeFrames.has(window) &&
+                oldRect.width > 1 && oldRect.height > 1)
+                freeFrames.set(window, oldRect.copy());
+            if (change === Meta.SizeChange.UNMAXIMIZE && !window.get_maximize_flags())
+                restoring.add(window);
         }, 'size-changed', (_, actor) => {
             const window = actor.meta_window;
-            const previous = previousFrames.get(window);
+            if (!restoring.delete(window) || window.get_maximize_flags())
+                return;
+
+            // Consume once, before move_resize_frame can emit size-changed again.
+            const previous = freeFrames.get(window);
+            freeFrames.delete(window);
             if (!previous)
                 return;
             const frame = window.get_frame_rect();
-            if (frame.width > 1 && frame.height > 1)
+            const area = window.get_work_area_current_monitor();
+            const stillTiled = frame.y === area.y && frame.height === area.height &&
+                (frame.x === area.x || frame.x + frame.width === area.x + area.width);
+            if (frame.width > 1 && frame.height > 1 && !stillTiled)
                 return;
-            // Mutter can restore a 1x1 frame on a second Super+Left.
-            previousFrames.delete(window);
             window.move_resize_frame(true, previous.x, previous.y, previous.width, previous.height);
         }, this);
         const motion = this;

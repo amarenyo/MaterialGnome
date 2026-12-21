@@ -64,29 +64,59 @@ Gtk.main()
         const keyboard = global.stage.context.get_backend().get_default_seat()
             .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
         const key = (symbol, state) => keyboard.notify_keyval(GLib.get_monotonic_time(), symbol, state);
-        const tile = () => {
-            key(Clutter.KEY_Super_L, Clutter.KeyState.PRESSED);
-            key(Clutter.KEY_Left, Clutter.KeyState.PRESSED);
-            key(Clutter.KEY_Left, Clutter.KeyState.RELEASED);
-            key(Clutter.KEY_Super_L, Clutter.KeyState.RELEASED);
-            later(85, () => {
-                if (actor.__animationInfo?.clone?.visible === false)
-                    hiddenSnapshots++;
+        const win = actor.meta_window;
+        const area = win.get_work_area_current_monitor();
+        let free = win.get_frame_rect();
+        const steps = [
+            ['Right', 'right'], ['Right', 'free'],
+            ['Left', 'left'], ['Right', 'right'], ['Right', 'free'],
+            ['Right', 'right'], ['Left', 'left'], ['Left', 'free'],
+            ['Up', 'max'], ['Down', 'free'],
+        ];
+        steps.forEach(([direction, expected], i) => {
+            later(10 + i * 550, () => {
+                if (i === 2) {
+                    free = win.get_frame_rect();
+                    if (free.width !== 720 || free.x !== 90)
+                        throw new Error('Manual resize failed');
+                }
+                const arrow = Clutter['KEY_' + direction];
+                key(Clutter.KEY_Super_L, Clutter.KeyState.PRESSED);
+                key(arrow, Clutter.KeyState.PRESSED);
+                key(arrow, Clutter.KeyState.RELEASED);
+                key(Clutter.KEY_Super_L, Clutter.KeyState.RELEASED);
+                later(85, () => {
+                    if (actor.__animationInfo?.clone?.visible === false)
+                        hiddenSnapshots++;
+                });
+                later(400, () => {
+                    const r = win.get_frame_rect();
+                    const wanted = expected === 'free' ? free : {
+                        x: area.x + (expected === 'right' ? area.width / 2 : 0),
+                        y: area.y,
+                        width: expected === 'max' ? area.width : area.width / 2,
+                        height: area.height,
+                    };
+                    if (['x', 'y', 'width', 'height'].some(k => r[k] !== wanted[k]) ||
+                        (expected === 'free') !== !win.get_maximize_flags())
+                        throw new Error(direction + ' expected ' + expected + ' got ' +
+                            [r.x, r.y, r.width, r.height]);
+                    check(direction + ' -> ' + expected);
+                    if (i === 1)
+                        win.move_resize_frame(true, 90, 100, 720, 480);
+                });
             });
-        };
-        tile();
-        later(550, tile);
-    });
-    later(11200, () => {
-        if (hiddenSnapshots !== 2 || actor.meta_window.get_frame_rect().width !== 800)
-            throw new Error('Resize snapshots hidden ' + hiddenSnapshots + ' width ' +
-                actor.meta_window.get_frame_rect().width);
-        check('tile and restore');
+        });
+        later(5600, () => {
+            if (hiddenSnapshots < 2)
+                throw new Error('Missing hidden resize snapshots');
+            check('resize snapshots');
+        });
     });
 }
 JS
-timeout 15 dbus-run-session -- gnome-shell --headless --wayland \
+timeout 20 dbus-run-session -- gnome-shell --headless --wayland \
     --virtual-monitor 1280x800 --force-animations >"$root/log" 2>&1 || test "$?" = 124
 grep -E '^VISIBLE |JS ERROR|Gtk-WARNING|Xwayland' "$root/log" || true
-test "$(grep -c '^VISIBLE ' "$root/log")" = 4
+test "$(grep -c '^VISIBLE ' "$root/log")" = 14
 ! grep -q 'JS ERROR' "$root/log"
