@@ -63,6 +63,8 @@ Strg+W kann je nach App auch das ganze Fenster schliessen. Neue Fenster setzen U
 
 ## Bewegung und Navigation
 
+Version 13 hält den Hintergrund des Panels bei aktivem Blur my Shell leicht abgedunkelt. Das optionale Blur-Skript lässt die Unschärfe auch in der Übersicht aktiv. Mit `TEST_BLUR=1 ./tests/navigation.sh` lässt sich die Hintergrundfarbe beim Überfahren der Aktivitäten-Schaltfläche in einer isolierten Shell prüfen. Dafür muss Blur my Shell im Benutzerprofil installiert sein.
+
 Ab Version 12 öffnet die Super-Taste die Übersicht mit einer weicheren Federbewegung. Beim vertikalen Wischen ins App-Raster folgt die Ansicht den Fingern und federt nach dem Loslassen ins Ziel. Am Rand des Rasters und der Arbeitsflächen gibt die Ansicht kurz nach. Bei reduzierter Bewegung entfällt der Effekt.
 
 Beim horizontalen Wischen mit drei Fingern wird sofort die benachbarte App markiert. Weiterwischen blättert durch die Liste, Zurückwischen ändert die Auswahl. Beim Loslassen erhält die markierte App den Fokus. Die Auswahl läuft wie bei Alt+Tab im Kreis.

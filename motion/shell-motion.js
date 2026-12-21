@@ -83,21 +83,23 @@ export class ShellMotion {
             return;
         const base = actor[axis];
         const timeline = Clutter.Timeline.new_for_actor(actor, 420);
-        const cleanup = () => {
+        const cleanup = (disposed = false) => {
             this.#rebounds.delete(actor);
             timeline.stop();
+            if (disposed)
+                return;
             actor.disconnect(destroy);
             actor.disconnect(hidden);
             actor[axis] = base;
         };
-        const destroy = actor.connect('destroy', cleanup);
-        const hidden = actor.connect('notify::mapped', cleanup);
+        const destroy = actor.connect('destroy', () => cleanup(true));
+        const hidden = actor.connect('notify::mapped', () => cleanup());
         this.#rebounds.set(actor, cleanup);
         const velocity = direction * 540 * St.ThemeContext.get_for_stage(global.stage).scale_factor;
         timeline.connect('new-frame', (_, ms) => {
             actor[axis] = base + stepSpring(0, velocity, ms / 1000, 21, 0.57).offset;
         });
-        timeline.connect('completed', cleanup);
+        timeline.connect('completed', () => cleanup());
         timeline.start();
     }
 
@@ -120,10 +122,12 @@ export class ShellMotion {
                         args[args.length - 1] = {...params, duration: 0, delay: 0};
                         return original.apply(this, args);
                     }
-                    if (params.duration > 0) {
-                        const extra = Math.min(80, params.duration * 0.32);
-                        args[args.length - 1] = {...params, duration: Math.round(params.duration + extra)};
-                    }
+                    // A zero-distance swipe can synchronously finish and dispose
+                    // the MonitorGroup inside ease_property. Never query it afterwards.
+                    if (!(params.duration > 0) || !(this instanceof St.Adjustment) && !this.mapped)
+                        return original.apply(this, args);
+                    const extra = Math.min(80, params.duration * 0.32);
+                    args[args.length - 1] = {...params, duration: Math.round(params.duration + extra)};
                     const result = original.apply(this, args);
                     motion.#attach(this, this instanceof St.Adjustment ? 'value' : args[0]);
                     return result;

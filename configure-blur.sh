@@ -10,6 +10,8 @@ fi
 for surface in panel overview dash-to-dock appfolder popup; do
     gsettings --schemadir "$schemas" set "org.gnome.shell.extensions.blur-my-shell.$surface" blur true
 done
+# Keep the same panel background while entering and leaving the overview.
+gsettings --schemadir "$schemas" set org.gnome.shell.extensions.blur-my-shell.panel unblur-in-overview false
 for key in blur-menus blur-quick-settings blur-notifications; do
     gsettings --schemadir "$schemas" set org.gnome.shell.extensions.blur-my-shell.popup "$key" true
 done

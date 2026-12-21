@@ -12,6 +12,11 @@ mkdir -p "$ext" "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME"
 cp -r capsule motion extension.js touchpad-switch.js metadata.json stylesheet.css "$ext"
 gsettings set org.gnome.shell enabled-extensions "['material-gnome@amarenyo']"
 gsettings set org.gnome.shell welcome-dialog-last-shown-version '99.0'
+if [[ ${TEST_BLUR:-0} == 1 ]]; then
+    cp -r "$HOME/.local/share/gnome-shell/extensions/blur-my-shell@aunetx" "$(dirname "$ext")/"
+    gsettings set org.gnome.shell enabled-extensions "['blur-my-shell@aunetx', 'material-gnome@amarenyo']"
+    gsettings --schemadir "$(dirname "$ext")/blur-my-shell@aunetx/schemas" set org.gnome.shell.extensions.blur-my-shell.panel unblur-in-overview false
+fi
 sed -i '/this._motion = new ShellMotion();/a\        checkNavigation(this._gestures);' "$ext/extension.js"
 cat >> "$ext/extension.js" <<'JS'
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -41,6 +46,27 @@ function checkNavigation(gestures) {
     };
     let target;
     later(1900, () => Main.overview.hide());
+    for (const ms of [2300, 2450, 2550]) {
+        later(ms, () => {
+            const tracker = Main.wm._workspaceAnimation._swipeTracker;
+            tracker._beginGesture(640, 400);
+            tracker._updateGesture(-100, 800);
+            tracker._endGesture(0, 800, true);
+            check(!Main.wm._workspaceAnimation._switchData, 'workspace edge');
+        });
+    }
+    if (GLib.getenv('TEST_BLUR') === '1') {
+        later(4700, () => {
+            const panel = Main.panel;
+            const before = panel.get_theme_node().get_background_color().alpha;
+            const button = panel.statusArea.activities;
+            button.add_style_pseudo_class('hover');
+            const after = panel.get_theme_node().get_background_color().alpha;
+            button.remove_style_pseudo_class('hover');
+            check(panel.has_style_class_name('transparent-panel') &&
+                before > 0 && before < 255 && before === after, 'panel hover');
+        });
+    }
     later(2600, () => Gio.Subprocess.new(['gnome-text-editor', '--new-window'], 0));
     later(3500, () => Gio.Subprocess.new(['gnome-calculator'], 0));
     later(5200, () => {
@@ -110,5 +136,5 @@ JS
 timeout 14 dbus-run-session -- gnome-shell --headless --wayland --no-x11 \
     --virtual-monitor 1280x800 --force-animations >"$root/log" 2>&1 || test "$?" = 124
 grep -E '^PASS|JS ERROR|Gjs-CRITICAL' "$root/log" || true
-test "$(grep -c '^PASS ' "$root/log")" = 14
-! grep -q 'JS ERROR' "$root/log"
+test "$(grep -c '^PASS ' "$root/log")" = "$((17 + ${TEST_BLUR:-0}))"
+! grep -Eq 'JS ERROR|already disposed' "$root/log"

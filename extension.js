@@ -1,3 +1,4 @@
+import * as ShellMain from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {MediaCapsule} from './capsule/media-capsule.js';
 import {ShellMotion} from './motion/shell-motion.js';
@@ -8,9 +9,11 @@ export default class MaterialGnome extends Extension {
         this._capsule = new MediaCapsule();
         this._gestures = new TouchpadSwitch();
         this._motion = new ShellMotion();
+        ShellMain.panel.add_style_class_name('material-gnome-panel');
     }
 
     disable() {
+        ShellMain.panel.remove_style_class_name('material-gnome-panel');
         this._motion?.destroy();
         this._gestures?.destroy();
         this._capsule?.destroy();

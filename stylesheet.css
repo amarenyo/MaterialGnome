@@ -59,3 +59,10 @@
     background-color: rgba(250, 250, 250, 0.83);
     color: #202024;
 }
+
+/* Keep a backing tint when Blur my Shell repaints its transparent panel.
+ * Avoid interpolating the entire panel during hover and overview changes. */
+#panel.transparent-panel.material-gnome-panel {
+    background-color: rgba(12, 12, 16, 0.40) !important;
+    transition-duration: 0ms;
+}
