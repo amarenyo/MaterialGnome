@@ -54,12 +54,30 @@ Optional aktiviert `./configure-blur.sh` die Erweiterung und setzt die Blur-Scha
 
 | Geste | Funktion |
 | --- | --- |
+| Ein Finger am linken Touchpadrand hoch oder runter | Lautstärke erhöhen oder senken |
+| Ein Finger am rechten Touchpadrand hoch oder runter | Bildschirm heller oder dunkler stellen |
 | Drei Finger horizontal | App auswählen und beim Loslassen wechseln |
 | Vier Finger horizontal | Nativer Arbeitsflächenwechsel von GNOME 51 |
 | Drei Finger spreizen oder zusammenziehen | Strg+T oder Strg+W an die aktive App senden |
 | Vier Finger spreizen oder zusammenziehen | Neues Fenster der App anfordern oder fokussiertes Fenster schliessen |
 
 Strg+W kann je nach App auch das ganze Fenster schliessen. Neue Fenster setzen Unterstützung durch die App voraus. Bei Abbruch oder Fokuswechsel verwirft die Erweiterung die Pinch-Geste. Vertikale Wischgesten bleiben bei GNOME.
+
+### Touchpadränder einrichten
+
+Die Randgesten verwenden die äusseren 7 mm des internen Touchpads. Beginne oberhalb der unteren 7 mm und streiche mit einem Finger senkrecht. Pro 3,5 mm löst die Erweiterung eine GNOME-Medientaste aus. Ein Klick, ein zweiter Finger oder mehr als 4 mm seitliche Abweichung brechen die Geste ab. Die normale Zeigerbewegung bleibt aktiv.
+
+Ab Version 19 enthält das ZIP einen Python-3-Helfer. Für das interne ELAN-Touchpad 04f3:31b0 einmal im Terminal als normaler Benutzer ausführen und die sudo-Abfrage bestätigen.
+
+```bash
+bash ~/.local/share/gnome-shell/extensions/material-gnome@amarenyo/touchpad/setup.sh
+```
+
+Die udev-Regel gewährt dem eigenen Benutzer dauerhaft Lesezugriff auf das genannte Touchpad. Damit können auch andere Prozesse desselben Benutzers dessen Rohdaten lesen. Der Helfer verarbeitet Fingerpositionen lokal, speichert sie nicht und meldet der Erweiterung nur die vier Aktionen. Ohne Freigabe bleiben die übrigen Funktionen verfügbar. Beim Update einmal ab- und wieder anmelden.
+
+Zum Entfernen denselben Befehl mit `--remove` ausführen und abmelden. `--check` prüft die Regel ohne Änderungen. Andere Touchpad-Modelle werden vom Einrichtungsskript nicht freigeschaltet.
+
+`python3 -B tests/touchpad.py` prüft simulierte Kontakte. `./tests/edge-keys.sh` testet die vier Aktionen in einer separaten Shell mit einem simulierten Leser und einer virtuellen Helligkeitsskala.
 
 ## Bewegung und Navigation
 
