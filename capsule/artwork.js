@@ -72,11 +72,12 @@ export class ArtworkLayer {
 }
 
 // Concave shoulders join the top edge. The lower corners curve inward.
-export function notchMask() {
+export function notchMask(side = 'center') {
+    const coordinate = side === 'left' ? 'pixel.x' : side === 'right' ? '-pixel.x' : 'abs(pixel.x)';
     const snippet = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, 'uniform vec4 shape;', `
         vec2 uv = cogl_tex_coord_in[0].xy;
         vec2 pixel = (uv - 0.5) / vec2(length(dFdx(uv)), length(dFdy(uv)));
-        float edge = shape.x * 0.5 - abs(pixel.x);
+        float edge = shape.x * 0.5 - ${coordinate};
         float y = pixel.y + shape.y * 0.5;
         float shoulder = shape.z;
         float r = shape.w;

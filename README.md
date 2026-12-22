@@ -65,7 +65,11 @@ Strg+W kann je nach App auch das ganze Fenster schliessen. Neue Fenster setzen U
 
 ![Symmetrische obere Leiste](dist/panel-edges.png)
 
-Die Arbeitsflächenanzeige links und die Schnelleinstellungen rechts haben dieselbe schwarze Kontur und Breite. Beim Öffnen der Schnelleinstellungen wandern die Statussymbole in die Mitte der breiteren Kopfzeile. Die Bedienelemente gleiten mit der unteren Kante ins Bild. Beide Richtungen nutzen die Feder der Medien-Capsule und respektieren reduzierte Bewegung.
+Die schwarzen Flächen oben links und rechts schliessen bündig mit den Bildschirmecken ab. Nur die Innenseiten sind gerundet. Beim Öffnen der Schnelleinstellungen wandern die Symbole für WLAN, Akku und Lautstärke zu den jeweiligen Bedienelementen, sofern vorhanden. Der Kalender wächst aus der Uhr heraus. Das kurze Datum bewegt sich zur Kalenderüberschrift und erweitert sich zum vollständigen Datum in der Systemsprache. Beide Menüs verwenden die Feder der Medien-Capsule und respektieren reduzierte Bewegung.
+
+[Kalenderanimation](dist/calendar.webm) · [Animation der Schnelleinstellungen](dist/control-center.webm)
+
+Beide Vorschauen zeigen Einzelbilder aus GNOME Shell 51.1 mit der Federbewegung in Schritten von 1/30 Sekunde. Für die Aufnahme wurden ein Testnetzname und ein virtueller Audioausgang verwendet.
 
 `./tests/panel-edges.sh` prüft Symmetrie, zusätzliche Symbole, Richtungswechsel und die Rückkehr zum GNOME-Menü. Mit `TEST_BLUR=1` läuft der Test mit lokal installiertem Blur my Shell.
 

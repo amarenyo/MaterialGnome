@@ -27,6 +27,11 @@ function checkEdges(extension) {
     const {activities, quickSettings} = ShellMain.panel.statusArea;
     const menu = quickSettings.menu;
     const pointer = menu._boxPointer;
+    const date = ShellMain.panel.statusArea.dateMenu;
+    const title = date._date._dateLabel;
+    const icons = () => [quickSettings._system?._systemItem.powerToggle._icon,
+        quickSettings._network?._wirelessToggle._box.get_first_child()._icon,
+        quickSettings._volumeOutput?._output._icon].filter(icon => icon?.mapped);
     const check = (ok, name) => {
         if (!ok)
             throw new Error(name);
@@ -57,13 +62,16 @@ function checkEdges(extension) {
     });
     later(3260, () => {
         check(surface.progress > 0 && surface.progress < 1 && pointer.opacity === 255 &&
-            pointer.translation_y < 0 && pointer.has_clip, 'moving controls');
+            pointer.has_clip, 'moving controls');
+        check(icons().every(icon => icon.translation_x || icon.translation_y), 'icons moving');
         menu.close();
     });
     later(3380, () => menu.open());
     later(4400, () => {
         check(menu.isOpen && pointer.visible && !pointer.has_clip && surface.progress === 1 &&
-            surface.height === quickSettings.height + pointer.height, 'reversed spring');
+            surface.height === 8 + pointer.height && surface.x + surface.width === global.stage.width,
+        'reversed spring');
+        check(icons().every(icon => !icon.translation_x && !icon.translation_y), 'icons in tiles');
         menu.close();
     });
     later(5450, () => {
@@ -72,19 +80,31 @@ function checkEdges(extension) {
         check(surface.progress === 1, 'instant open');
         menu.close({animate: false});
         check(!menu.actor.visible, 'instant close');
+        date.menu.open();
+    });
+    later(5610, () => {
+        check(title.opacity === 0 && date.menu.actor.has_clip, 'date moving');
+    });
+    later(6450, () => {
+        check(title.opacity === 255 && !date.menu.actor.has_clip &&
+            date.menu.actor.visible && title.text.length > 0, 'full date');
+        date.menu.close();
+    });
+    later(7450, () => {
+        check(title.opacity === 255 && !date.menu.actor.visible, 'calendar closed');
         extension._edges.destroy();
         extension._edges = null;
         menu.open({animate: false});
     });
-    later(5950, () => {
+    later(7900, () => {
         check(menu.isOpen && pointer.visible && !pointer.has_clip &&
             !activities.container.has_style_class_name('material-edge'), 'native menu restored');
         menu.close();
     });
 }
 JS
-timeout 9 dbus-run-session -- gnome-shell --headless --wayland --no-x11 \
+timeout 11 dbus-run-session -- gnome-shell --headless --wayland --no-x11 \
     --virtual-monitor 1280x800 --force-animations >"$root/log" 2>&1 || test "$?" = 124
 grep -E '^PASS|JS ERROR|CRITICAL' "$root/log" || true
-test "$(grep -c '^PASS ' "$root/log")" = 8
+test "$(grep -c '^PASS ' "$root/log")" = 13
 ! grep -Eq 'JS ERROR|CRITICAL' "$root/log"

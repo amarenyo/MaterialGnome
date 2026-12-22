@@ -51,6 +51,10 @@ function formatTime(microseconds) {
 }
 
 export class MediaCapsule {
+    get panelActor() {
+        return this.#menu.actor;
+    }
+
     #indicator;
     #menu;
     #art;

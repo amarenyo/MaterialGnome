@@ -10,7 +10,7 @@ export default class MaterialGnome extends Extension {
         this._capsule = new MediaCapsule();
         this._gestures = new TouchpadSwitch();
         this._motion = new ShellMotion();
-        this._edges = new PanelEdges();
+        this._edges = new PanelEdges(this._capsule.panelActor);
         ShellMain.panel.add_style_class_name('material-gnome-panel');
     }
 
