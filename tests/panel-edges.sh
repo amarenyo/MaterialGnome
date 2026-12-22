@@ -52,6 +52,8 @@ function checkEdges(extension) {
     later(1900, () => ShellMain.overview.hide());
     later(2600, () => {
         check(symmetric(), 'closed symmetry');
+        const bg = extension._capsule.panelActor.get_theme_node().get_background_color();
+        check(bg.red === 0 && bg.green === 0 && bg.blue === 0 && bg.alpha === 255, 'idle black');
         quickSettings._indicators.add_child(new St.Icon({
             icon_name: 'audio-volume-high-symbolic', icon_size: 16,
         }));
@@ -83,10 +85,11 @@ function checkEdges(extension) {
         date.menu.open();
     });
     later(5610, () => {
-        check(title.opacity === 0 && date.menu.actor.has_clip, 'date moving');
+        check((title.opacity === 0 || title.translation_x !== 0) && date.menu.actor.has_clip, 'date moving');
     });
     later(6450, () => {
-        check(title.opacity === 255 && !date.menu.actor.has_clip &&
+        check(title.opacity === 255 && date._date._dayLabel.translation_y === 0 && title.scale_x === 1 && title.translation_x === 0 &&
+            !title.has_clip && !date.menu.actor.has_clip &&
             date.menu.actor.visible && title.text.length > 0, 'full date');
         date.menu.close();
     });
@@ -106,5 +109,5 @@ JS
 timeout 11 dbus-run-session -- gnome-shell --headless --wayland --no-x11 \
     --virtual-monitor 1280x800 --force-animations >"$root/log" 2>&1 || test "$?" = 124
 grep -E '^PASS|JS ERROR|CRITICAL' "$root/log" || true
-test "$(grep -c '^PASS ' "$root/log")" = 13
+test "$(grep -c '^PASS ' "$root/log")" = 14
 ! grep -Eq 'JS ERROR|CRITICAL' "$root/log"

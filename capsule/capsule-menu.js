@@ -166,6 +166,7 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
     }
 
     attach() {
+        this.actor.add_style_pseudo_class('idle');
         const syncTheme = () => {
             const light = this.#surface.get_theme_node().get_foreground_color().red < 128;
             this.actor.set_style_class_name(light ? 'material-capsule-frame light' : 'material-capsule-frame');
@@ -248,6 +249,10 @@ export class CapsuleMenu extends PopupMenu.PopupMenuBase {
 
     setMediaState(hasMedia, playing) {
         this.#hasMedia = hasMedia;
+        if (hasMedia)
+            this.actor.remove_style_pseudo_class('idle');
+        else
+            this.actor.add_style_pseudo_class('idle');
         this.#playing = playing;
         this.#presence.animateTo(hasMedia ? 1 : 0);
         if (!hasMedia && this.isOpen)

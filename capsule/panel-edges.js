@@ -173,8 +173,12 @@ class PanelPopup {
     #reset() {
         for (const target of this.#moving) {
             target.translation_x = target.translation_y = 0;
-            if (this.#calendar)
+            if (this.#calendar) {
+                this.#button._date._dayLabel.translation_y = 0;
                 target.opacity = 255;
+                target.set_scale(1, 1);
+                target.remove_clip();
+            }
             target.disconnectObject(this);
         }
         this.#moving.clear();
@@ -221,19 +225,34 @@ class PanelPopup {
                 }
                 const {w, h, shortWidth} = this.#metrics;
                 const grow = Math.clamp((t - 0.15) / 0.85, 0, 1);
-                const zoom = 1 + (target.height / Math.max(1, h) - 1) * grow;
                 const dateX = sx + (source.width - w) / 2;
-                clock.set_position(Math.round(dateX + (endX - dateX) * t),
-                    Math.round(top + (source.height - h) / 2 +
-                        (endY - top - (source.height - h) / 2) * t));
-                clock.set_scale(zoom, zoom);
-                clock.text = grow > 0 ? full : compact;
-                const visible = grow > 0
-                    ? shortWidth + (clock.get_preferred_width(-1)[1] - shortWidth) * grow
-                    : w + (shortWidth - w) * (t / 0.15);
-                clock.set_clip(0, 0, Math.ceil(visible), h);
-                clock.show();
-                target.opacity = 0;
+                const dateY = top + (source.height - h) / 2;
+                const x = Math.round(dateX + (endX - dateX) * t);
+                const y = Math.round(dateY + (endY - dateY) * t);
+                // Keep the weekday one line above the moving date, even
+                // while the rest of the calendar is sliding into position.
+                this.#button._date._dayLabel.translation_y = y - endY - shift - Math.round(h * (1 - grow));
+                clock.visible = grow === 0;
+                target.opacity = grow === 0 ? 0 : 255;
+                if (grow === 0) {
+                    clock.text = compact;
+                    clock.set_position(x, y);
+                    clock.set_clip(0, 0, Math.ceil(w + (shortWidth - w) * t / 0.15), h);
+                } else {
+                    // Reveal the actual calendar glyphs. Scaling the clock font
+                    // by line height gives different advances at the last frame.
+                    const initial = h / Math.max(1, target.height);
+                    const zoom = initial + (1 - initial) * Math.min(1, grow / 0.94);
+                    const textWidth = target.clutter_text.get_preferred_width(-1)[1];
+                    const visible = shortWidth + (textWidth - shortWidth) * grow;
+                    target.set_scale(zoom, zoom);
+                    target.translation_x = x - endX;
+                    target.translation_y = y - endY - shift;
+                    if (grow >= 0.98)
+                        target.remove_clip();
+                    else
+                        target.set_clip(0, 0, Math.ceil(visible / zoom), target.height);
+                }
                 continue;
             }
             target.translation_x = Math.round((startX - endX) * (1 - t));

@@ -94,3 +94,9 @@
     padding-top: 6px;
     color: white;
 }
+
+.material-capsule-frame:idle,
+.material-capsule-frame.light:idle {
+    background-color: black;
+    color: white;
+}
