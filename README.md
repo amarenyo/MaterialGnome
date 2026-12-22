@@ -2,7 +2,7 @@
 
 Modulare Erweiterung für Fedora 45 und GNOME Shell 51. Die Capsule übernimmt die native Datums- und Uhrzeitanzeige und die Höhe der oberen Leiste. Bei laufender oder pausierter Wiedergabe wächst sie symmetrisch um die Uhr. Links erscheint das Cover, rechts ein Visualizer mit drei Balken.
 
-[Installationspaket](dist/material-gnome@amarenyo.shell-extension.zip) · [Aufnahme der Shell](dist/capsule.webm)
+[Installationspaket](dist/material-gnome@amarenyo.shell-extension.zip) · [Aufnahme der Shell](dist/capsule.webm) · [Schnelleinstellungen](dist/control-center.webm)
 
 ![Capsule bei laufender Wiedergabe](dist/panel-1080p.png)
 
@@ -62,6 +62,12 @@ Optional aktiviert `./configure-blur.sh` die Erweiterung und setzt die Blur-Scha
 Strg+W kann je nach App auch das ganze Fenster schliessen. Neue Fenster setzen Unterstützung durch die App voraus. Bei Abbruch oder Fokuswechsel verwirft die Erweiterung die Pinch-Geste. Vertikale Wischgesten bleiben bei GNOME.
 
 ## Bewegung und Navigation
+
+![Symmetrische obere Leiste](dist/panel-edges.png)
+
+Die Arbeitsflächenanzeige links und die Schnelleinstellungen rechts haben dieselbe schwarze Kontur und Breite. Beim Öffnen der Schnelleinstellungen wandern die Statussymbole in die Mitte der breiteren Kopfzeile. Die Bedienelemente gleiten mit der unteren Kante ins Bild. Beide Richtungen nutzen die Feder der Medien-Capsule und respektieren reduzierte Bewegung.
+
+`./tests/panel-edges.sh` prüft Symmetrie, zusätzliche Symbole, Richtungswechsel und die Rückkehr zum GNOME-Menü. Mit `TEST_BLUR=1` läuft der Test mit lokal installiertem Blur my Shell.
 
 Version 15 speichert beim ersten Andocken eines XWayland-Fensters der Klasse `Chatgpt` (Codex) dessen freie Position und Grösse. Beim Wechsel der Bildschirmseite bleibt diese Geometrie erhalten. Beim Lösen korrigiert die Erweiterung ein von GNOME gemeldetes Ein-Pixel-Fenster oder einen verbliebenen Kachelrahmen. Wie in Version 14 bleibt das alte Standbild beim Kacheln ausgeblendet. Der Test nutzt ein GTK-3-Fenster mit derselben Fensterklasse und prüft beide Richtungen, Seitenwechsel, manuelles Ändern der Grösse und Maximieren.
 

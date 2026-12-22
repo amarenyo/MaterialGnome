@@ -11,7 +11,7 @@ import {ArtworkLayer, notchMask} from './artwork.js';
 import {ActorSpring} from '../motion/actor-spring.js';
 import {artworkFade, coverFraction, capsuleLayout, panelLayout, EMPTY_HEIGHT, EXPANDED_WIDTH, MEDIA_HEIGHT} from './capsule-layout.js';
 
-const MORPH_SPRING = {
+export const MORPH_SPRING = {
     angularFrequency: 19,
     dampingRatio: 0.9,
     positionTolerance: 0.001,

@@ -66,3 +66,31 @@
     background-color: rgba(12, 12, 16, 0.40) !important;
     transition-duration: 0ms;
 }
+
+.material-edge {
+    background-color: black;
+    color: white;
+}
+
+#panel .panel-button.material-edge-button {
+    -natural-hpadding: 20px;
+    -minimum-hpadding: 14px;
+    color: white;
+    background-color: transparent;
+    box-shadow: none;
+}
+
+.material-control-pointer {
+    -arrow-rise: 0px;
+    -arrow-border-width: 0px;
+    -arrow-background-color: transparent;
+    -arrow-border-color: transparent;
+}
+
+.quick-settings.material-control-content {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    padding-top: 6px;
+    color: white;
+}
