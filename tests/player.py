@@ -11,6 +11,7 @@ player = root + '.Player'
 
 class Player(dbus.service.Object):
     status = 'Playing'
+    started = GLib.get_monotonic_time()
 
     @dbus.service.signal(dbus.PROPERTIES_IFACE, signature='sa{sv}as')
     def PropertiesChanged(self, interface, changes, invalidated):
@@ -39,7 +40,8 @@ class Player(dbus.service.Object):
             return dict(Identity='org.example.TestPlayer', CanRaise=True)
         return dict(PlaybackStatus=self.status, CanControl=True, CanPause=True, CanPlay=True,
                     CanGoPrevious=True, CanGoNext=True, CanSeek=True,
-                    Position=dbus.Int64(73000000),
+                    Position=dbus.Int64(73000000 + (GLib.get_monotonic_time() - self.started
+                                                   if os.getenv("TEST_DRIFT") else 0)),
                     Metadata=dbus.Dictionary({
                         'xesam:artist': dbus.Array([os.getenv('TEST_ARTIST', '')], signature='s'),
                         'xesam:album': os.getenv('TEST_ALBUM', ''),

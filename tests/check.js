@@ -1,3 +1,4 @@
+import {PlaybackPosition} from '../capsule/playback-position.js';
 import {mediaLabels} from '../capsule/metadata.js';
 import {Levels, MeterMotion} from '../capsule/levels.js';
 import {artworkFade, capsuleLayout, coverBox, panelLayout} from '../capsule/capsule-layout.js';
@@ -8,6 +9,31 @@ import {pinchAction} from '../motion/pinch.js';
 function check(condition, message) {
     if (!condition)
         throw new Error(message);
+}
+
+// The same status changes arrive for the capsule and the player's own UI.
+for (const drift of [false, true]) {
+    const clock = new PlaybackPosition();
+    const sec = 1_000_000;
+    clock.pause(0);
+    clock.sample(73 * sec, 0);
+    clock.resume(5 * sec);
+    clock.sample((drift ? 78 : 73) * sec, 5 * sec);
+    check(clock.value === 73 * sec, 'pause time excluded');
+    clock.sample((drift ? 80 : 75) * sec, 7 * sec);
+    check(clock.value === 75 * sec, 'progress after resume');
+    clock.pause(8 * sec);
+    clock.sample((drift ? 81 : 76) * sec, 8 * sec);
+    clock.resume(11 * sec);
+    clock.sample((drift ? 84 : 76) * sec, 11 * sec);
+    check(clock.value === 76 * sec, 'repeated pause');
+    clock.sample(77 * sec, 12 * sec);
+    check(clock.value === 77 * sec, 'player resynchronised');
+    clock.pause(13 * sec);
+    clock.seek(20 * sec, 14 * sec);
+    clock.resume(16 * sec);
+    clock.sample(20 * sec, 16 * sec);
+    check(clock.value === 20 * sec, 'seek while paused');
 }
 
 const cx = b => b[0] + b[2] / 2;

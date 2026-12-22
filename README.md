@@ -12,6 +12,8 @@ Modulare Erweiterung für Fedora 45 und GNOME Shell 51. Die Capsule übernimmt d
 
 Unter dem Titel stehen Interpret und Album, sofern der Player sie liefert. Fehlen beide, bleibt nur der Titel. Das Fenstersymbol oben rechts bringt den Player in den Vordergrund.
 
+Der Fortschrittsbalken hält beim Pausieren die letzte Position fest. Zählt der Player die Pause in seiner MPRIS-Position mit, korrigiert die Capsule den Sprung beim Fortsetzen. Ein expliziter Positionswechsel bleibt möglich. `./tests/playback.sh` prüft das mit einer absichtlich weiterlaufenden Uhr in einer separaten GNOME-Sitzung.
+
 ## Visualizer
 
 Die drei Balken folgen den tiefen, mittleren und hohen Frequenzen des gesamten Standard-Audioausgangs. Dafür verwendet die Erweiterung lokal `parec` mit dem expliziten Ziel `@DEFAULT_MONITOR@`. Das Mikrofon wird nicht angefordert. Die Audiodaten werden weder gespeichert noch versendet. Auch andere hörbare Apps können die Balken beeinflussen.

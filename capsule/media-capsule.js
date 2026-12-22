@@ -8,6 +8,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 
+import {PlaybackPosition} from './playback-position.js';
 import {CapsuleMenu} from './capsule-menu.js';
 import {MediaSessions, readPlayer} from './media-sessions.js';
 
@@ -74,7 +75,7 @@ export class MediaCapsule {
     #sessions;
     #session = null;
     #state = null;
-    #position = 0;
+    #position = new PlaybackPosition();
     #positionSerial = 0;
     #positionSource = 0;
     #updatingSlider = false;
@@ -90,22 +91,21 @@ export class MediaCapsule {
         this.#menu = new CapsuleMenu(this.#indicator, slot, parts);
         this.#indicator.setMenu(this.#menu);
         this.#openSignal = this.#menu.connect('open-state-changed', (_menu, open) => {
-            if (open) {
-                void this.#refreshPosition();
-                this.#positionSource = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
-                    void this.#refreshPosition();
-                    return GLib.SOURCE_CONTINUE;
-                });
-            } else {
+            if (open)
+                this.#syncPolling();
+            else
                 this.#stopPolling();
-            }
         });
 
         Main.panel.addToStatusArea(CAPSULE_ROLE, this.#indicator, 1, 'center');
         // The native date menu reserves the central slot and anchors the calendar.
         this.#indicator.container.hide();
         this.#menu.attach();
-        this.#sessions = new MediaSessions(session => this.#update(session));
+        this.#sessions = new MediaSessions(session => this.#update(session), position => {
+            this.#positionSerial++;
+            this.#position.seek(position, GLib.get_monotonic_time());
+            this.#showPosition();
+        });
         // During logout the shell can dispose chrome before disabling extensions.
         St.ThemeContext.get_for_stage(global.stage).connectObject('notify::scale-factor', () => {
             if (this.#artUrl)
@@ -191,9 +191,18 @@ export class MediaCapsule {
     #update(session) {
         const previous = this.#state;
         const state = readPlayer(session);
-        if (session !== this.#session || state?.trackId !== previous?.trackId || state?.title !== previous?.title) {
-            this.#position = 0;
+        const changed = session !== this.#session || state?.trackId !== previous?.trackId ||
+            state?.title !== previous?.title;
+        const transition = changed || state?.status !== previous?.status;
+        if (changed)
+            this.#position = new PlaybackPosition();
+        if (transition) {
             this.#positionSerial++;
+            const now = GLib.get_monotonic_time();
+            if (state?.status === 'Paused')
+                this.#position.pause(now);
+            else if (state?.status === 'Playing')
+                this.#position.resume(now);
         }
         this.#session = session;
         this.#state = state;
@@ -219,8 +228,8 @@ export class MediaCapsule {
         this.#seek.can_focus = this.#seek.reactive;
         this.#showArtwork(state.artwork, state.hasAlbum !== previous?.hasAlbum);
         this.#showPosition();
-        if (this.#menu.isOpen)
-            void this.#refreshPosition();
+        if (transition)
+            this.#syncPolling(true);
     }
 
     #showArtwork(url, reload = false) {
@@ -280,22 +289,39 @@ export class MediaCapsule {
     #setPosition() {
         if (!this.#state?.canSeek || this.#state.duration <= 0)
             return;
-        this.#position = this.#seek.value * this.#state.duration;
+        this.#position.seek(this.#seek.value * this.#state.duration, GLib.get_monotonic_time());
         this.#positionSerial++;
-        this.#sessions.seek(this.#session, this.#state.trackId, this.#position);
-        this.#elapsed.text = formatTime(this.#position);
+        this.#sessions.seek(this.#session, this.#state.trackId, this.#position.value);
+        this.#elapsed.text = formatTime(this.#position.value);
     }
 
     #showPosition() {
         if (!this.#state || this.#drag)
             return;
         const {duration} = this.#state;
-        const position = duration ? Math.min(duration, this.#position) : this.#position;
+        const position = duration ? Math.min(duration, this.#position.value) : this.#position.value;
         this.#updatingSlider = true;
         this.#seek.value = duration ? position / duration : 0;
         this.#updatingSlider = false;
         this.#elapsed.text = formatTime(position);
         this.#duration.text = duration ? formatTime(duration) : '–:––';
+    }
+
+    #syncPolling(transition = false) {
+        if (this.#positionSource)
+            GLib.source_remove(this.#positionSource);
+        this.#positionSource = 0;
+        const playing = this.#state?.status === 'Playing';
+        // Sample once on pause, including when the card is closed. Reopening
+        // a paused card must not replace that snapshot with a drifting clock.
+        if (transition || playing)
+            void this.#refreshPosition();
+        if (playing && this.#menu.isOpen) {
+            this.#positionSource = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
+                void this.#refreshPosition();
+                return GLib.SOURCE_CONTINUE;
+            });
+        }
     }
 
     async #refreshPosition() {
@@ -308,7 +334,7 @@ export class MediaCapsule {
             const position = await this.#sessions.position(session);
             if (serial !== this.#positionSerial || this.#drag)
                 return;
-            this.#position = position;
+            this.#position.sample(position, GLib.get_monotonic_time(), this.#state.rate);
             this.#showPosition();
         } catch {
             // Position is optional. Keep the last reported position.
@@ -319,7 +345,9 @@ export class MediaCapsule {
         if (this.#positionSource)
             GLib.source_remove(this.#positionSource);
         this.#positionSource = 0;
-        this.#positionSerial++;
+        // Let an in-flight pause snapshot finish even when closing immediately.
+        if (this.#state?.status !== 'Paused' || !this.#sessions)
+            this.#positionSerial++;
         this.#drag = null;
     }
 
@@ -332,6 +360,7 @@ export class MediaCapsule {
     }
 
     #disconnectPlayer() {
+        this.#positionSerial++;
         this.#clearLoader();
         this.#stopPolling();
         this.#sessions?.destroy();

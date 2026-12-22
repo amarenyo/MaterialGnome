@@ -41,11 +41,13 @@ export function readPlayer(session) {
     const duration = metadataValue(metadata, 'mpris:length');
     const trackId = metadataValue(metadata, 'mpris:trackid');
     const status = property(player, 'PlaybackStatus');
+    const rate = property(player, 'Rate');
     const canControl = property(player, 'CanControl') === true;
     return {
         ...mediaLabels(title, metadataValue(metadata, 'xesam:artist'),
             metadataValue(metadata, 'xesam:albumArtist'), metadataValue(metadata, 'xesam:album')),
         status,
+        rate: Number.isFinite(rate) && rate > 0 ? rate : 1,
         artwork: typeof artwork === 'string' ? artwork : '',
         duration: Number.isFinite(duration) && duration > 0 ? duration : 0,
         trackId: isTrackId(trackId) ? trackId : null,
@@ -72,8 +74,10 @@ export class MediaSessions {
     #entries = new Map();
     #selected = null;
     #onChanged;
+    #onSeeked;
 
-    constructor(onChanged) {
+    constructor(onChanged, onSeeked) {
+        this.#onSeeked = onSeeked;
         this.#onChanged = onChanged;
         this.#watch = this.#bus.signal_subscribe(BUS, BUS, 'NameOwnerChanged', BUS_PATH,
             PREFIX, Gio.DBusSignalFlags.MATCH_ARG0_NAMESPACE,
@@ -126,6 +130,12 @@ export class MediaSessions {
                 return;
             }
 
+            const seeked = entry.player.connect('g-signal::Seeked', (_proxy, _sender, _name, params) => {
+                const [position] = params.deepUnpack();
+                if (entry === this.#selected && Number.isFinite(position) && position >= 0)
+                    this.#onSeeked?.(position);
+            });
+            entry.signals.push([entry.player, seeked]);
             for (const item of [entry.player, entry.root]) {
                 const signal = item.connect('g-properties-changed', () => this.#update());
                 entry.signals.push([item, signal]);
@@ -199,6 +209,7 @@ export class MediaSessions {
 
     destroy() {
         this.#onChanged = null;
+        this.#onSeeked = null;
         this.#pending.cancel();
         this.#bus.signal_unsubscribe(this.#watch);
         for (const name of this.#entries.keys())
